@@ -694,7 +694,19 @@ Mọi khoản hoàn (cọc và thế chấp) chuyển trong vòng **3 ngày làm
 Mỗi khoản phải hoàn là **một bản ghi riêng có hạn** — ngày làm việc là thứ Hai tới thứ Sáu, trừ ngày trong
 lịch lễ (BR-218). `ACCOUNTANT` tự chuyển khoản rồi **đánh dấu đã hoàn**; thao tác có `Idempotency-Key` và
 audit (BR-213). Sổ tiền chỉ ghi thêm: đánh dấu đã hoàn là bản ghi mới, không sửa bản ghi cũ (ADR-0011).
-*Nguồn: §10.5. Bản ghi khoản phải hoàn: Tech Owner duyệt 19/11/2026.*
+
+**Cách tính hạn:** không tính ngày phát sinh; đếm 3 ngày làm việc tiếp theo, hạn là **cuối ngày làm việc thứ
+ba theo giờ Việt Nam**. Hạn lưu vào bản ghi lúc tạo, không tính lại khi đọc.
+
+**Khi lịch lễ chưa khai báo đủ để tính:** không chặn — tạm coi ngày chưa khai báo là ngày làm việc và **đánh
+cờ** "hạn tính khi lịch chưa đủ". Cách này cho hạn **sớm nhất có thể**, lệch về phía có lợi cho khách: công ty
+không bao giờ trễ hạn hoàn vì lịch thiếu. Lịch năm sau vốn phải khai báo trước tháng 7 (BR-218).
+
+**Khách chưa đăng ký tài khoản ngân hàng** (tiền về trước khi khách báo chuyển): vẫn ghi khoản phải hoàn, nhưng
+**chặn đánh dấu đã hoàn** tới khi khách bổ sung (BR-214). Lúc hoàn, lưu **bản sao mã hoá** của tài khoản đích
+thực tế đã chuyển tới.
+*Nguồn: §10.5. Bản ghi khoản phải hoàn: Tech Owner duyệt 19/11/2026. Cách tính hạn, lịch thiếu, khách chưa có
+tài khoản: duyệt 19/11/2026 theo kế hoạch Task 10.*
 
 ### BR-216 — Không tin số tiền do client gửi ✅ GĐ1
 Server **luôn tính lại** mọi số tiền từ dữ liệu của chính mình. Số tiền client gửi lên chỉ dùng để
@@ -706,6 +718,9 @@ Khi chủ xe hoặc nhân viên quên thao tác xác nhận đã nhận tiền (
 lấy được xe, `BRANCH_MANAGER` được quyền **xác nhận thay**.
 
 Mọi lần xác nhận thay đều ghi audit riêng, nêu rõ ai xác nhận thay cho ai và vì lý do gì.
+
+"Thay cho ai" là **thay cho vai**, hệ thống tự ghi — ví dụ ghi khoản cọc thay cho vai `ACCOUNTANT` (BR-239).
+**Không** bắt nhập một người cụ thể: ghi thay chính là vì không ai trong vai đó xử lý được. Lý do vẫn bắt buộc.
 *Nguồn: Tech Owner duyệt 24/08/2026.*
 
 ### BR-218 — Giá thuê thay đổi theo loại ngày ✅ GĐ1
@@ -932,7 +947,10 @@ với **cọc đã đóng băng trong đơn** (BR-201) — không tin số tiề
 
 Ai ghi: `ACCOUNTANT`; `BRANCH_MANAGER` ghi thay cho đơn của chi nhánh mình, **bắt buộc kèm lý do** (BR-217);
 `ADMIN`. Mỗi lần ghi có `Idempotency-Key` và audit (BR-213).
-*Nguồn: Tech Owner duyệt 19/11/2026.*
+
+**Mỗi khoản phải có mã tham chiếu giao dịch ngân hàng** (lấy từ sao kê), **duy nhất theo tài khoản công ty**.
+`Idempotency-Key` chỉ chống một người bấm lại; mã tham chiếu chống **hai người** ghi cùng một khoản tiền.
+*Nguồn: Tech Owner duyệt 19/11/2026. Mã tham chiếu: duyệt cùng ngày theo kế hoạch Task 10.*
 
 ### BR-240 — Thông tin chuyển khoản cọc ✅ GĐ1
 Sau khi tạo đơn, khách thấy: **số tài khoản công ty**, **đúng số cọc** và **nội dung chuyển khoản là mã đơn**

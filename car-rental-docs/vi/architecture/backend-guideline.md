@@ -97,6 +97,13 @@ Mã lỗi là **hợp đồng ổn định** — mobile bản cũ hiển thị t
 | `BOOKING_NOT_FOUND` | 404 | Không tìm thấy đơn theo mã `DT-<yymm>-<6>`, hoặc đơn không thuộc người gọi |
 | `BOOKING_PENDING_PAYMENT_EXISTS` | 409 | Khách đã có một đơn chờ trả cọc (BR-131) |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Cùng `Idempotency-Key` nhưng nội dung khác lần đầu (api-guideline §5) |
+| `BANK_ACCOUNT_REQUIRED` | 422 | Khách chưa đăng ký tài khoản ngân hàng mà báo đã chuyển cọc, hoặc khoản phải hoàn chưa có tài khoản đích (BR-214, BR-215) |
+| `BANK_ACCOUNT_NOT_FOUND` | 404 | Khách đọc tài khoản ngân hàng của mình khi chưa đăng ký |
+| `DEPOSIT_ALREADY_DECLARED` | 409 | Khách báo đã chuyển cọc lần thứ hai cho cùng đơn (BR-238) |
+| `PAYMENT_TRANSACTION_ALREADY_RECORDED` | 409 | Mã tham chiếu giao dịch ngân hàng đã được ghi cho tài khoản công ty này (BR-239) |
+| `REFUND_NOT_FOUND` | 404 | Không tìm thấy khoản phải hoàn theo mã `TT-<yymm>-<8>` |
+| `REFUND_ALREADY_COMPLETED` | 409 | Khoản phải hoàn đã được đánh dấu hoàn (BR-215) |
+| `PAYMENT_OVERRIDE_REASON_REQUIRED` | 422 | `BRANCH_MANAGER` ghi thay mà không có lý do (BR-217, BR-239) |
 | `CANCELLATION_WINDOW_PASSED` | 422 | Ngoài cửa sổ huỷ |
 | `DRIVER_LICENSE_NOT_VERIFIED` | 403 | Chưa xác minh GPLX (BR-106) |
 | `DRIVER_LICENSE_EXPIRES_BEFORE_TRIP_END` | 422 | GPLX hết hạn trước khi chuyến kết thúc (BR-106b, BR-503b) |
