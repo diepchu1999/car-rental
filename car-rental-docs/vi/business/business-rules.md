@@ -191,6 +191,8 @@ nhả chỗ**, xe trở lại trạng thái cho thuê được.
 **Bên gọi không được chọn thời hạn.** Một tiếng là tham số cấu hình (BR-225) do hệ thống áp dụng,
 không phải đối số của API giữ chỗ — nếu bên gọi chọn được thì BR-103 không còn là quy tắc.
 
+Khách báo đã chuyển cọc thì chỗ giữ kéo dài một lần (BR-238).
+
 Giữa lúc hết hạn và lần dọn kế tiếp, bản ghi **vẫn chặn**. Mọi truy vấn "xe còn trống" phải nhất
 quán với điều đó, không được báo trống trong khi lệnh ghi vẫn bị từ chối.
 *Nguồn: §10.4. Làm rõ 22/09/2026.*
@@ -681,11 +683,18 @@ người đối chiếu sao kê ngân hàng. `BRANCH_MANAGER` xác nhận thay k
 
 ### BR-214 — Khách phải đăng ký tài khoản ngân hàng ✅ GĐ1
 Khách phải đăng ký sẵn số tài khoản ngân hàng trong app. Mọi khoản hoàn tiền chuyển về tài khoản này.
-*Nguồn: §8, §10.5.*
+
+**Bắt buộc trước khi khách báo đã chuyển cọc** (BR-238) — từ lúc đó mới có tiền có thể phải hoàn. Số tài
+khoản **mã hoá khi lưu**, không log đầy đủ (security-guideline §4).
+*Nguồn: §8, §10.5. Thời điểm bắt buộc: Tech Owner duyệt 19/11/2026.*
 
 ### BR-215 — Thời hạn hoàn tiền ✅ GĐ1
 Mọi khoản hoàn (cọc và thế chấp) chuyển trong vòng **3 ngày làm việc** về tài khoản đã đăng ký.
-*Nguồn: §10.5.*
+
+Mỗi khoản phải hoàn là **một bản ghi riêng có hạn** — ngày làm việc là thứ Hai tới thứ Sáu, trừ ngày trong
+lịch lễ (BR-218). `ACCOUNTANT` tự chuyển khoản rồi **đánh dấu đã hoàn**; thao tác có `Idempotency-Key` và
+audit (BR-213). Sổ tiền chỉ ghi thêm: đánh dấu đã hoàn là bản ghi mới, không sửa bản ghi cũ (ADR-0011).
+*Nguồn: §10.5. Bản ghi khoản phải hoàn: Tech Owner duyệt 19/11/2026.*
 
 ### BR-216 — Không tin số tiền do client gửi ✅ GĐ1
 Server **luôn tính lại** mọi số tiền từ dữ liệu của chính mình. Số tiền client gửi lên chỉ dùng để
@@ -897,6 +906,41 @@ ngày (BR-408), phần giờ lẻ của gói ngày (BR-235) — **làm tròn lê
 phút, đó là một con số phải chốt riêng.
 *Nguồn: Tech Owner duyệt 09/10/2026.*
 
+### BR-238 — Khách báo đã chuyển cọc thì giữ chỗ thêm 12 giờ ✅ GĐ1
+Kế toán đối chiếu sao kê bằng tay (BR-213), nên tiền khách chuyển trong hạn 1 tiếng (BR-103) có thể chưa
+được xác nhận kịp. Để không phạt khách làm đúng:
+
+- Trong hạn giữ chỗ, khách bấm **"Tôi đã chuyển khoản"** → chỗ giữ được kéo dài tới **thời điểm báo + 12 giờ**.
+- **Chỉ một lần** cho mỗi đơn. Báo sau khi chỗ giữ đã hết hạn thì không được.
+- Hết 12 giờ mà cọc chưa đủ → đơn huỷ như hết hạn thường (BR-103), hoàn mọi khoản đã nhận (BR-215).
+- Kéo dài do **hệ thống** áp, không phải khách chọn — vẫn đúng tinh thần BR-103. 12 giờ là tham số (BR-225).
+
+Đánh đổi đã chấp nhận: khách có thể báo sai để giữ xe thêm 12 giờ. Giới hạn bởi BR-131 (một đơn chờ mỗi
+khách) và chỉ một lần mỗi đơn.
+*Nguồn: Tech Owner duyệt 19/11/2026.*
+
+### BR-239 — Kế toán ghi số tiền thật đã nhận ✅ GĐ1
+Mỗi lần thấy tiền trên sao kê, kế toán **ghi một khoản đã nhận với số tiền thật**. Server cộng các khoản và so
+với **cọc đã đóng băng trong đơn** (BR-201) — không tin số tiền khách khai (BR-216):
+
+| Tổng đã nhận | Kết quả |
+|---|---|
+| **Bằng** cọc | Cọc `PAID`, đơn `CONFIRMED` |
+| **Lớn hơn** cọc | Như trên, phần thừa thành **khoản phải hoàn** (BR-232) |
+| **Nhỏ hơn** cọc | Chưa xác nhận; khách chuyển bổ sung trong hạn giữ chỗ. Hết hạn thì huỷ, hoàn đúng số đã nhận |
+| Tiền về khi đơn **đã huỷ** | Vẫn ghi khoản đã nhận; toàn bộ thành khoản phải hoàn — không khôi phục đơn |
+
+Ai ghi: `ACCOUNTANT`; `BRANCH_MANAGER` ghi thay cho đơn của chi nhánh mình, **bắt buộc kèm lý do** (BR-217);
+`ADMIN`. Mỗi lần ghi có `Idempotency-Key` và audit (BR-213).
+*Nguồn: Tech Owner duyệt 19/11/2026.*
+
+### BR-240 — Thông tin chuyển khoản cọc ✅ GĐ1
+Sau khi tạo đơn, khách thấy: **số tài khoản công ty**, **đúng số cọc** và **nội dung chuyển khoản là mã đơn**
+(`DT-…`) để kế toán đối chiếu. Số tài khoản công ty là **dữ liệu cấu hình** do Tech Owner cung cấp; ở local
+dùng giá trị thử, ghi rõ là thử — như phí bảo hiểm (BR-231). Tự đối chiếu qua ngân hàng (VietQR, biến động
+số dư) chỉ làm khi Tech Owner yêu cầu (ADR-0011).
+*Nguồn: Tech Owner duyệt 19/11/2026.*
+
 ---
 
 ## 3xx — Huỷ đơn và đổi xe
@@ -1012,6 +1056,7 @@ với hoa hồng (BR-208).
 | Trần ứng trả chi phí năng lượng (BR-422) | 500.000đ/chuyến |
 | Số ngày báo trước khi giấy tờ hết hạn (BR-017) | 30 ngày |
 | **Thời hạn giữ chỗ** (BR-103) | 1 tiếng |
+| Giữ chỗ thêm khi khách báo đã chuyển cọc (BR-238) | 12 giờ |
 | Hạn dùng báo giá (BR-122) | 15 phút |
 | Phí bảo hiểm theo chuyến — cách tính và giá trị (BR-231) | **Chưa có — bắt buộc khai báo**, thiếu thì ứng dụng không khởi động |
 
