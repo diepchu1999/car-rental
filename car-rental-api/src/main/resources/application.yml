@@ -84,6 +84,10 @@ car-rental:
         key-version: ${CAR_RENTAL_DOCUMENT_KEY_VERSION}
         encryption-key: ${CAR_RENTAL_DOCUMENT_ENCRYPTION_KEY}
         hash-key: ${CAR_RENTAL_DOCUMENT_HASH_KEY}
+    bank-account:
+      crypto:
+        key-version: ${CAR_RENTAL_BANK_ACCOUNT_KEY_VERSION}
+        encryption-key: ${CAR_RENTAL_BANK_ACCOUNT_ENCRYPTION_KEY}
     jwt:
       # Phải khớp mapper backend-audience trong realm Keycloak (ADR-0006).
       audience: car-rental-api

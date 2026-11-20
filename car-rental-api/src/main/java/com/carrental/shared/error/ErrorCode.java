@@ -15,6 +15,9 @@ package com.carrental.shared.error;
  */
 public enum ErrorCode {
 
+    /** BR-214: khách đọc ngân hàng của mình khi chưa đăng ký; 404. */
+    BANK_ACCOUNT_NOT_FOUND("Bank account not found."),
+
     /** BR-130: chưa có CCCD VERIFIED đang được chọn để dùng. */
     IDENTITY_CARD_NOT_VERIFIED("A verified identity card is required."),
 

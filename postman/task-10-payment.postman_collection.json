@@ -1,0 +1,1465 @@
+{
+  "info": {
+    "name": "Car Rental - Task 10 - Payment",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Phần 1 BR-214: A → B → C → D → E, mỗi folder một lượt Runner. Hai CUSTOMER đã consent và một BRANCH_STAFF không kiêm CUSTOMER. Chọn token có sẵn tại folder; không lưu token vào biến/collection. Dữ liệu giả local, thay ngân hàng của hai tài khoản thử. Kiểm 404 khi chưa đăng ký được thực hiện bằng integration test với khách mới."
+  },
+  "variable": [
+    {
+      "key": "keycloakBaseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "realm",
+      "value": "car-rental",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Part 1 - Customer bank account (BR-214)",
+      "item": [
+        {
+          "name": "A - CUSTOMER A bank account",
+          "description": "Chạy cả folder bằng Runner, 1 iteration, Keep variable values bật. Chọn token đúng vai ở Authorization của folder trước khi chạy. PUT thay thông tin ngân hàng của tài khoản thử; chỉ dùng dữ liệu giả. Không cần copy biến giữa request.",
+          "item": [
+            {
+              "name": "01 - Check CUSTOMER A identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me",
+                "description": "BR-214; security-guideline §4. 01 - Check CUSTOMER A identity. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('t10IdentityChecked', false);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "const correct = !!(pm.response.code === 200 && result.success && result.data && result.data.roles.includes('CUSTOMER') && result.data.termsVersion && result.data.consentedAt);",
+                      "pm.test('Expected identity and role', () => pm.expect(correct).to.eql(true));",
+                      "if (!correct) { pm.execution.setNextRequest(null); throw new Error('Wrong account or role. Select the expected token and restart this folder.'); }",
+                      "pm.variables.set('t10IdentityChecked', true);",
+                      "pm.collectionVariables.set('t10CustomerA', result.data.code);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Register own bank account",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 02 - Register own bank account. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL-TEST-BANK\", \"accountNumber\": \"{{t10BankA}}\", \"accountHolder\": \"LOCAL TEST CUSTOMER A\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }",
+                      "pm.collectionVariables.set('t10BankA', '000' + Date.now());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankA')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER A'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Read own bank account",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 03 - Read own bank account. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankA')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER A'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Replace own bank account",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 04 - Replace own bank account. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL-TEST-BANK\", \"accountNumber\": \"{{t10BankA}}\", \"accountHolder\": \"LOCAL TEST CUSTOMER A\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }",
+                      "pm.collectionVariables.set('t10BankA', '0009' + Date.now());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankA')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER A'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "05 - Repeat PUT without duplication",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 05 - Repeat PUT without duplication. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL-TEST-BANK\", \"accountNumber\": \"{{t10BankA}}\", \"accountHolder\": \"LOCAL TEST CUSTOMER A\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankA')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER A'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 - Reject missing bank code",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 06 - Reject missing bank code. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"accountNumber\": \"000123\", \"accountHolder\": \"LOCAL TEST\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('INVALID_REQUEST'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "07 - Reject null account number",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 07 - Reject null account number. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL\", \"accountNumber\": null, \"accountHolder\": \"LOCAL TEST\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('INVALID_REQUEST'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "08 - Reject blank holder",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 08 - Reject blank holder. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL\", \"accountNumber\": \"000123\", \"accountHolder\": \" \"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('INVALID_REQUEST'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "09 - Reject control character",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 09 - Reject control character. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL\", \"accountNumber\": \"000123\\n456\", \"accountHolder\": \"LOCAL TEST\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('INVALID_REQUEST'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "10 - Reject oversized field",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 10 - Reject oversized field. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL\", \"accountNumber\": \"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\", \"accountHolder\": \"LOCAL TEST\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('INVALID_REQUEST'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "11 - Invalid updates preserved own bank account",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 11 - Invalid updates preserved own bank account. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankA')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER A'); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "customer-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 customer-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        {
+          "name": "B - CUSTOMER B isolation",
+          "description": "Chạy cả folder bằng Runner, 1 iteration, Keep variable values bật. Chọn token đúng vai ở Authorization của folder trước khi chạy. PUT thay thông tin ngân hàng của tài khoản thử; chỉ dùng dữ liệu giả. Không cần copy biến giữa request.",
+          "item": [
+            {
+              "name": "01 - Check CUSTOMER B identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me",
+                "description": "BR-214; security-guideline §4. 01 - Check CUSTOMER B identity. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('t10IdentityChecked', false);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "const correct = !!(pm.response.code === 200 && result.success && result.data && result.data.roles.includes('CUSTOMER') && result.data.termsVersion && result.data.consentedAt && pm.collectionVariables.get('t10CustomerA') && result.data.code !== pm.collectionVariables.get('t10CustomerA'));",
+                      "pm.test('Expected identity and role', () => pm.expect(correct).to.eql(true));",
+                      "if (!correct) { pm.execution.setNextRequest(null); throw new Error('Wrong account or role. Select the expected token and restart this folder.'); }",
+                      "pm.variables.set('t10IdentityChecked', true);",
+                      "pm.collectionVariables.set('t10CustomerB', result.data.code);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Register B while forging A in query",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account?accountCode={{t10CustomerA}}",
+                "description": "BR-214; security-guideline §4. 02 - Register B while forging A in query. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL-TEST-BANK\", \"accountNumber\": \"{{t10BankB}}\", \"accountHolder\": \"LOCAL TEST CUSTOMER B\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }",
+                      "pm.collectionVariables.set('t10BankB', '0008' + Date.now());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankB')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER B'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Forged owner query still reads B",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account?accountCode={{t10CustomerA}}",
+                "description": "BR-214; security-guideline §4. 03 - Forged owner query still reads B. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankB')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER B'); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "customer-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 customer-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        {
+          "name": "C - CUSTOMER A unchanged",
+          "description": "Chạy cả folder bằng Runner, 1 iteration, Keep variable values bật. Chọn token đúng vai ở Authorization của folder trước khi chạy. PUT thay thông tin ngân hàng của tài khoản thử; chỉ dùng dữ liệu giả. Không cần copy biến giữa request.",
+          "item": [
+            {
+              "name": "01 - Check CUSTOMER A identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me",
+                "description": "BR-214; security-guideline §4. 01 - Check CUSTOMER A identity. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('t10IdentityChecked', false);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "const correct = !!(pm.response.code === 200 && result.success && result.data && result.data.roles.includes('CUSTOMER') && result.data.termsVersion && result.data.consentedAt && result.data.code === pm.collectionVariables.get('t10CustomerA'));",
+                      "pm.test('Expected identity and role', () => pm.expect(correct).to.eql(true));",
+                      "if (!correct) { pm.execution.setNextRequest(null); throw new Error('Wrong account or role. Select the expected token and restart this folder.'); }",
+                      "pm.variables.set('t10IdentityChecked', true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - A was not overwritten by B",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 02 - A was not overwritten by B. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "pm.test('Exact bank response', () => { pm.expect(result.data).to.have.all.keys('bankCode','accountNumber','accountHolder'); pm.expect(result.data.bankCode).to.eql('LOCAL-TEST-BANK'); pm.expect(result.data.accountNumber).to.eql(pm.collectionVariables.get('t10BankA')); pm.expect(result.data.accountHolder).to.eql('LOCAL TEST CUSTOMER A'); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "customer-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 customer-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        {
+          "name": "D - BRANCH_STAFF denied",
+          "description": "Chạy cả folder bằng Runner, 1 iteration, Keep variable values bật. Chọn token đúng vai ở Authorization của folder trước khi chạy. PUT thay thông tin ngân hàng của tài khoản thử; chỉ dùng dữ liệu giả. Không cần copy biến giữa request.",
+          "item": [
+            {
+              "name": "01 - Check BRANCH_STAFF identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-214; security-guideline §4. 01 - Check BRANCH_STAFF identity. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('t10IdentityChecked', false);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Success envelope', () => { pm.expect(result.success).to.eql(true); pm.expect(result.error).to.eql(null); });",
+                      "const correct = !!(pm.response.code === 200 && result.success && result.data && result.data.roles.includes('BRANCH_STAFF') && !result.data.roles.includes('CUSTOMER'));",
+                      "pm.test('Expected identity and role', () => pm.expect(correct).to.eql(true));",
+                      "if (!correct) { pm.execution.setNextRequest(null); throw new Error('Wrong account or role. Select the expected token and restart this folder.'); }",
+                      "pm.variables.set('t10IdentityChecked', true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Staff cannot read customer bank account",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 02 - Staff cannot read customer bank account. Chỉ dùng dữ liệu giả local."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('ACCESS_DENIED'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Staff cannot update customer bank account",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 03 - Staff cannot update customer bank account. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL\", \"accountNumber\": \"000123\", \"accountHolder\": \"LOCAL TEST\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10IdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run the whole folder starting with its identity check.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('ACCESS_DENIED'); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        {
+          "name": "E - Anonymous denied",
+          "description": "Chạy cả folder bằng Runner, 1 iteration, Keep variable values bật. Chọn token đúng vai ở Authorization của folder trước khi chạy. PUT thay thông tin ngân hàng của tài khoản thử; chỉ dùng dữ liệu giả. Không cần copy biến giữa request.",
+          "item": [
+            {
+              "name": "01 - Anonymous GET is rejected",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 01 - Anonymous GET is rejected. Chỉ dùng dữ liệu giả local.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('UNAUTHENTICATED'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Anonymous PUT is rejected",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me/bank-account",
+                "description": "BR-214; security-guideline §4. 02 - Anonymous PUT is rejected. Chỉ dùng dữ liệu giả local.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"bankCode\": \"LOCAL\", \"accountNumber\": \"000123\", \"accountHolder\": \"LOCAL TEST\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Request ID', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const result = pm.response.json();",
+                      "pm.test('Exact error', () => { pm.expect(result.success).to.eql(false); pm.expect(result.data).to.eql(null); pm.expect(result.error.code).to.eql('UNAUTHENTICATED'); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "auth": {
+            "type": "noauth"
+          }
+        }
+      ]
+    }
+  ]
+}

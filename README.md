@@ -95,6 +95,16 @@ Giữ nguyên và sao lưu an toàn cặp khoá cùng phiên bản qua restart: 
 bản mã cũ hoặc đối chiếu hash cũ. Chưa hỗ trợ xoay vòng khoá; không tự tăng phiên bản để thử.
 Không gửi khoá vào chat, log hay commit. Test dùng khoá giả riêng, không đọc khoá trong `.env`.
 
+**Tài khoản ngân hàng khách (BR-214):** đặt `CAR_RENTAL_BANK_ACCOUNT_KEY_VERSION=1` và sinh
+một khoá mới bằng `openssl rand -base64 32`, lưu vào `CAR_RENTAL_BANK_ACCOUNT_ENCRYPTION_KEY`
+trong `.env`. Khoá phải khác hai khoá giấy tờ; nạp cả hai biến vào run configuration IntelliJ
+hoặc shell chạy backend. Thiếu/sai khoá thì backend không khởi động. Giữ nguyên, sao lưu an toàn
+khoá và phiên bản qua restart; chưa hỗ trợ xoay vòng. Không gửi khoá vào chat/log hoặc commit.
+Khách dùng `GET`/`PUT /api/v1/client/accounts/me/bank-account` để xem/thay thế thông tin của mình.
+Mã ngân hàng, số tài khoản và tên chủ được mã hoá chung; query có tham số được che cả ở `sql-log`.
+Local chỉ dùng tài khoản ngân hàng giả. Collection `postman/task-10-payment.postman_collection.json`
+có hướng dẫn và kiểm tra tự động; PUT thay thông tin hiện tại của tài khoản thử.
+
 **Bảng hạng GPLX (BR-128):** khai báo tại `car-rental.identity.license-classes` trong
 `car-rental-api/src/main/resources/application.yml`: `cutover-date` hiện là `2025-01-01`,
 `before-cutover` dành cho GPLX cấp trước mốc, `from-cutover` dành cho GPLX cấp đúng hoặc sau mốc.
