@@ -96,6 +96,14 @@ car-rental:
       realm: ${CAR_RENTAL_KEYCLOAK_REALM}
       reader-client-id: ${CAR_RENTAL_KEYCLOAK_READER_CLIENT_ID}
       reader-secret: ${CAR_RENTAL_KEYCLOAK_READER_SECRET}
+  payment:
+    # BR-240: Tech Owner cung cấp tài khoản công ty; không có mặc định tài khoản nhận tiền.
+    company-bank:
+      bank-code: ${CAR_RENTAL_PAYMENT_COMPANY_BANK_CODE}
+      account-number: ${CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_NUMBER}
+      account-holder: ${CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_HOLDER}
+    # BR-238: chụp vào đơn khi tạo, dùng khi khách báo đã chuyển (luồng triển khai tiếp).
+    declared-hold-duration: ${CAR_RENTAL_PAYMENT_DECLARED_HOLD_DURATION:PT12H}
   pricing:
     # BR-218/225: tỷ lệ thập phân, 0.2 nghĩa là tăng 20%.
     weekend-days: ${CAR_RENTAL_PRICING_WEEKEND_DAYS:SATURDAY,SUNDAY}

@@ -50,7 +50,15 @@ final class BookingRowMappers {
                 PickupMethod.valueOf(rs.getString("pickup_method")), rs.getLong("daily_rate"),
                 rs.getString("insurance_calculation"), rs.getBigDecimal("insurance_value"),
                 rs.getInt("insurance_billing_days"), amounts, terms, instant(rs, "hold_expires_at"),
-                BookingStatus.valueOf(rs.getString("status")), instant(rs, "created_at"), instant(rs, "status_changed_at"));
+                BookingStatus.valueOf(rs.getString("status")), instant(rs, "created_at"), instant(rs, "status_changed_at"),
+                paymentTerms(rs));
+    }
+
+    /** Không đọc config để bù đơn cũ; CHECK ở DB ép bốn cột cùng có/cùng rỗng. */
+    private static Optional<BookingPaymentTerms> paymentTerms(ResultSet rs) throws SQLException {
+        if (rs.getString("company_bank_code") == null) return Optional.empty();
+        return Optional.of(new BookingPaymentTerms(rs.getString("company_bank_code"), rs.getString("company_account_number"),
+                rs.getString("company_account_holder"), BookingJdbcValues.duration(rs.getBigDecimal("declared_hold_duration_seconds"))));
     }
 
     /** Timestamptz về Instant, không dùng timezone mặc định. */
@@ -63,13 +71,13 @@ final class BookingRowMappers {
             String branchCode, String reservationCode, Instant startAt, Instant endAt, RentalType rentalType,
             DriveMode driveMode, PickupMethod pickupMethod, long dailyRate, String insuranceCalculation,
             BigDecimal insuranceValue, int insuranceBillingDays, BookingAmounts amounts, BookingRentalTerms terms,
-            Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt) {
+            Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms) {
         /** Domain kiểm tính nhất quán giữa tổng và dòng; dữ liệu hỏng không biến thành Optional.empty. */
         Booking booking(List<BookingPriceLine> lines) {
             return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                     startAt, endAt, rentalType, driveMode, pickupMethod,
                     new BookingPriceSnapshot(dailyRate, lines, insuranceCalculation, insuranceValue, insuranceBillingDays, amounts),
-                    terms, holdExpiresAt, status, createdAt, statusChangedAt);
+                    terms, holdExpiresAt, status, createdAt, statusChangedAt, paymentTerms);
         }
     }
 }

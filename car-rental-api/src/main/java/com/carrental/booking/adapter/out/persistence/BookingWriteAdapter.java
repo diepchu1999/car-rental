@@ -3,12 +3,13 @@ package com.carrental.booking.adapter.out.persistence;
 import com.carrental.booking.application.port.out.PendingBookingExistsException;
 import com.carrental.booking.application.port.out.WriteBookingPort;
 import com.carrental.booking.domain.Booking;
+import com.carrental.booking.domain.BookingPaymentTerms;
 import com.carrental.booking.domain.BookingStatus;
 import com.carrental.shared.sql.SqlLoader;
 import java.sql.Statement;
 import java.sql.Types;
-import org.postgresql.util.PSQLException;
-import org.springframework.dao.DataIntegrityViolationException;
+import com.carrental.shared.sql.SensitiveSql;
+import com.carrental.shared.sql.SensitiveSqlFailure;
 import org.springframework.dao.IncorrectUpdateSemanticsDataAccessException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -38,7 +39,7 @@ class BookingWriteAdapter implements WriteBookingPort {
     }
 
     /**
-     * False chỉ khi trùng mã. Unique đơn chờ được dịch riêng; lỗi khác giữ nguyên để rollback.
+     * False chỉ khi trùng mã. Unique đơn chờ được dịch riêng; lỗi SQL khác được che dữ liệu rồi ném để rollback.
      * MANDATORY ngăn gọi adapter ngoài transaction rồi vô tình commit từng phần.
      */
     @Override
@@ -47,13 +48,19 @@ class BookingWriteAdapter implements WriteBookingPort {
         if (booking.status() != BookingStatus.PENDING_PAYMENT || !booking.statusChangedAt().equals(booking.createdAt())) {
             throw new IllegalArgumentException("Only a newly created booking can be inserted.");
         }
-        java.util.List<Long> ids;
-        try {
-            ids = jdbc.queryForList(insert, parameters(booking), Long.class);
-        } catch (DataIntegrityViolationException failure) {
-            if (isPendingCustomerViolation(failure)) throw new PendingBookingExistsException(failure);
+        try { return SensitiveSql.execute(() -> insertProtected(booking)); }
+        catch (SensitiveSqlFailure failure) {
+            if ("23505".equals(failure.sqlState()) && "uq_booking_pending_customer".equals(failure.constraint())) {
+                throw new PendingBookingExistsException(failure);
+            }
             throw failure;
         }
+    }
+
+    /** Security §4: che tham số lẫn lỗi row chứa tài khoản công ty, bao cả ghi dòng/lịch sử. */
+    private boolean insertProtected(Booking booking) {
+
+        var ids = jdbc.queryForList(insert, parameters(booking), Long.class);
         if (ids.isEmpty()) return false;
         if (ids.size() != 1) throw new IncorrectUpdateSemanticsDataAccessException("Expected one inserted booking.");
         var lines = new MapSqlParameterSource[booking.price().lines().size()];
@@ -86,6 +93,12 @@ class BookingWriteAdapter implements WriteBookingPort {
         if (cancelled.status() != BookingStatus.CANCELLED || cancelled.statusChangedAt().isBefore(cancelled.holdExpiresAt())) {
             throw new IllegalArgumentException("Expected a cancelled, expired booking.");
         }
+        return SensitiveSql.execute(() -> cancelExpiredPendingProtected(cancelled));
+    }
+
+    /** Che cả lỗi constraint của UPDATE vì detail PostgreSQL có thể chứa nguyên hàng đơn. */
+    private boolean cancelExpiredPendingProtected(Booking cancelled) {
+
         int affected = jdbc.update(cancelExpired, new MapSqlParameterSource()
                 .addValue("code", cancelled.code(), Types.VARCHAR)
                 .addValue("reservationCode", cancelled.reservationCode(), Types.VARCHAR)
@@ -103,6 +116,12 @@ class BookingWriteAdapter implements WriteBookingPort {
         if (cancelled.status() != BookingStatus.CANCELLED) {
             throw new IllegalArgumentException("Expected a cancelled booking.");
         }
+        return SensitiveSql.execute(() -> cancelPendingByCustomerProtected(cancelled));
+    }
+
+    /** Che cả lỗi constraint của UPDATE vì detail PostgreSQL có thể chứa nguyên hàng đơn. */
+    private boolean cancelPendingByCustomerProtected(Booking cancelled) {
+
         int affected = jdbc.update(cancelByCustomer, new MapSqlParameterSource()
                 .addValue("code", cancelled.code(), Types.VARCHAR)
                 .addValue("customerAccountCode", cancelled.customerAccountCode(), Types.VARCHAR)
@@ -112,20 +131,17 @@ class BookingWriteAdapter implements WriteBookingPort {
         throw new IncorrectUpdateSemanticsDataAccessException("Expected zero or one cancelled booking history event.");
     }
 
-    /** Chỉ nhận đúng SQLSTATE, schema, bảng và unique BR-131; không bắt mọi lỗi 23505. */
-    private static boolean isPendingCustomerViolation(DataIntegrityViolationException failure) {
-        if (!(failure.getMostSpecificCause() instanceof PSQLException cause) || !"23505".equals(cause.getSQLState())) return false;
-        var error = cause.getServerErrorMessage();
-        return error != null && "booking".equals(error.getSchema()) && "booking".equals(error.getTable())
-                && "uq_booking_pending_customer".equals(error.getConstraint());
-    }
-
     /** Map snapshot và kiểu JDBC tường minh, không đọc cấu hình hoặc làm tròn lại tiền. */
     private static MapSqlParameterSource parameters(Booking booking) {
         var price = booking.price();
         var amounts = price.amounts();
         var terms = booking.rentalTerms();
+        var payment = booking.paymentTerms();
         return new MapSqlParameterSource()
+                .addValue("company_bank_code", payment.map(BookingPaymentTerms::bankCode).orElse(null), Types.VARCHAR)
+                .addValue("company_account_number", payment.map(BookingPaymentTerms::accountNumber).orElse(null), Types.VARCHAR)
+                .addValue("company_account_holder", payment.map(BookingPaymentTerms::accountHolder).orElse(null), Types.VARCHAR)
+                .addValue("declared_hold_duration_seconds", payment.map(value -> seconds(value.declaredHoldDuration())).orElse(null), Types.NUMERIC)
                 .addValue("code", booking.code(), Types.VARCHAR)
                 .addValue("customer_account_code", booking.customerAccountCode(), Types.VARCHAR)
                 .addValue("quote_code", booking.quoteCode(), Types.VARCHAR)

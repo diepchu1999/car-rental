@@ -28,11 +28,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.postgresql.util.PSQLException;
+import com.carrental.shared.sql.SensitiveSqlFailure;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -111,14 +110,14 @@ class BookingCancellationIntegrationTest {
     void historyFailureRollsBackCancellation() {
         var fixture = fixture(null);
         when(clock.instant()).thenReturn(CANCELLED_AT);
-        var failure = assertThrows(DataIntegrityViolationException.class,
+        var failure = assertThrows(SensitiveSqlFailure.class,
                 () -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
                     jdbc.getJdbcTemplate().execute(sql.load("sql/booking/install_history_failure_for_adapter_test.sql"));
                     cancel(fixture.booking(), fixture.booking().customerAccountCode());
                 }));
-        var cause = assertInstanceOf(PSQLException.class, failure.getMostSpecificCause());
-        assertEquals("23514", cause.getSQLState());
-        assertEquals("test_booking_history_failure", cause.getServerErrorMessage().getConstraint());
+        var cause = failure;
+        assertEquals("23514", cause.sqlState());
+        assertEquals("test_booking_history_failure", cause.constraint());
         assertPending(fixture.booking());
         verify(availability, never()).release(fixture.booking().reservationCode());
         cancel(fixture.booking(), fixture.booking().customerAccountCode());
@@ -193,7 +192,7 @@ class BookingCancellationIntegrationTest {
         var forged = new Booking(cancelled.code(), "TK-OTHER1", cancelled.quoteCode(), cancelled.vehicleCode(),
                 cancelled.branchCode(), cancelled.reservationCode(), cancelled.startAt(), cancelled.endAt(),
                 cancelled.rentalType(), cancelled.driveMode(), cancelled.pickupMethod(), cancelled.price(),
-                cancelled.rentalTerms(), cancelled.holdExpiresAt(), cancelled.status(), cancelled.createdAt(), cancelled.statusChangedAt());
+                cancelled.rentalTerms(), cancelled.holdExpiresAt(), cancelled.status(), cancelled.createdAt(), cancelled.statusChangedAt(), cancelled.paymentTerms());
         new TransactionTemplate(transactions).executeWithoutResult(status -> assertFalse(writes.cancelPendingByCustomer(forged)));
         assertThrows(IllegalArgumentException.class, () -> new TransactionTemplate(transactions)
                 .executeWithoutResult(status -> writes.cancelPendingByCustomer(original)));
@@ -247,7 +246,7 @@ class BookingCancellationIntegrationTest {
             var template = booking();
             var value = Booking.create("DT-2611-" + suffix, account, "BG-2611-" + suffix,
                     "XE-" + suffix, "CN-TEST01", reference.code(), START, END, template.rentalType(),
-                    template.driveMode(), template.pickupMethod(), price(), terms(), reference.holdExpiresAt(), clock.instant());
+                    template.driveMode(), template.pickupMethod(), price(), terms(), reference.holdExpiresAt(), clock.instant(), com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
             assertTrue(writes.insert(value));
             return new Fixture(value, vehicleId);
         });

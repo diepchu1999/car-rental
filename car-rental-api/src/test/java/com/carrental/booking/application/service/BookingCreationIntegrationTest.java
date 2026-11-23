@@ -215,7 +215,7 @@ class BookingCreationIntegrationTest {
         var input = input();
         var existing = Booking.create("DT-2611-OLD001", "TK-OLD001", "BG-2611-OLD001", "XE-OLD001", "CN-OLD001",
                 "KL-OLD001", START, END, booking().rentalType(), booking().driveMode(), booking().pickupMethod(),
-                price(), terms(), CREATED.plusSeconds(2220), CREATED);
+                price(), terms(), CREATED.plusSeconds(2220), CREATED, com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
         new TransactionTemplate(transactions).executeWithoutResult(status -> assertTrue(writes.insert(existing)));
         doReturn("DT-OLD001", "DT-NEW001").when(codes).generate("DT");
         var result = create(input);

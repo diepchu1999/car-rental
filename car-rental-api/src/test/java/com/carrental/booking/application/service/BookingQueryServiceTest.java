@@ -38,7 +38,7 @@ class BookingQueryServiceTest {
         var cancelled = new Booking(original.code(), original.customerAccountCode(), original.quoteCode(),
                 original.vehicleCode(), original.branchCode(), original.reservationCode(), original.startAt(), original.endAt(),
                 original.rentalType(), original.driveMode(), original.pickupMethod(), original.price(), original.rentalTerms(),
-                original.holdExpiresAt(), BookingStatus.CANCELLED, original.createdAt(), CREATED.plusSeconds(60));
+                original.holdExpiresAt(), BookingStatus.CANCELLED, original.createdAt(), CREATED.plusSeconds(60), original.paymentTerms());
         when(reads.loadOwned(original.code(), "TK-OWNER1")).thenReturn(Optional.of(cancelled));
         assertEquals(BookingDetail.fromBooking(cancelled), service.get(GetBookingQuery.from(original.code())));
         verify(reads).loadOwned(original.code(), "TK-OWNER1");

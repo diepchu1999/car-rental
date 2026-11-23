@@ -105,6 +105,24 @@ Mã ngân hàng, số tài khoản và tên chủ được mã hoá chung; query
 Local chỉ dùng tài khoản ngân hàng giả. Collection `postman/task-10-payment.postman_collection.json`
 có hướng dẫn và kiểm tra tự động; PUT thay thông tin hiện tại của tài khoản thử.
 
+**Tài khoản công ty nhận cọc (BR-240):** trước khi khởi động backend, đặt ba biến
+`CAR_RENTAL_PAYMENT_COMPANY_BANK_CODE`, `CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_NUMBER` và
+`CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_HOLDER` trong `.env`, rồi nạp file này vào run configuration IntelliJ.
+Thiếu/rỗng hoặc có ký tự điều khiển làm startup thất bại. Local chỉ dùng tài khoản **giả**, ví dụ:
+
+```dotenv
+CAR_RENTAL_PAYMENT_COMPANY_BANK_CODE=LOCAL-TEST-BANK
+CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_NUMBER=0000123456
+CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_HOLDER=LOCAL TEST COMPANY
+CAR_RENTAL_PAYMENT_DECLARED_HOLD_DURATION=PT12H
+```
+
+Đơn mới lưu bản sao tài khoản công ty và thời lượng giữ thêm (BR-238, mặc định 12 giờ);
+đổi cấu hình rồi restart chỉ áp cho đơn tạo sau đó. `depositTransfer` trong chi tiết đơn cho biết
+tài khoản nhận, đúng số cọc và nội dung chuyển là mã đơn. Đơn cũ thiếu bản sao trả `depositTransfer: null`,
+vẫn đọc/huỷ được; không tự điền tài khoản hiện tại vào lịch sử. Lấy hướng dẫn không xác nhận đã nhận tiền.
+Collection [payment](postman/task-10-payment.postman_collection.json) có các thư mục quan sát và kiểm tra tự động.
+
 **Bảng hạng GPLX (BR-128):** khai báo tại `car-rental.identity.license-classes` trong
 `car-rental-api/src/main/resources/application.yml`: `cutover-date` hiện là `2025-01-01`,
 `before-cutover` dành cho GPLX cấp trước mốc, `from-cutover` dành cho GPLX cấp đúng hoặc sau mốc.

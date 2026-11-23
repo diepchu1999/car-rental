@@ -1,5 +1,6 @@
 -- BR-103: chỉ cho job nội bộ, không công bố qua HTTP; giữ nguyên snapshot.
 SELECT id,
+       company_bank_code, company_account_number, company_account_holder, declared_hold_duration_seconds,
        code,
        customer_account_code,
        quote_code,

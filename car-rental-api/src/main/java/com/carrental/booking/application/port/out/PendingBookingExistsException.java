@@ -6,7 +6,7 @@ import java.io.Serial;
 public final class PendingBookingExistsException extends RuntimeException {
     @Serial private static final long serialVersionUID = 1L;
 
-    /** Giữ nguyên nguyên nhân để chẩn đoán; không đưa thông báo PostgreSQL vào response. */
+    /** Nhận nguyên nhân đã che dữ liệu, giữ SQLSTATE/constraint để chẩn đoán. */
     public PendingBookingExistsException(Throwable cause) {
         super("The customer already has a pending booking.", cause);
     }

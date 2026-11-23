@@ -98,7 +98,7 @@ class BookingCancellationTest {
                 original.vehicleCode(), original.branchCode(), original.reservationCode(), original.startAt(),
                 original.endAt(), original.rentalType(), original.driveMode(), original.pickupMethod(),
                 original.price(), original.rentalTerms(), original.holdExpiresAt(), BookingStatus.CANCELLED,
-                original.createdAt(), at), cancelled);
+                original.createdAt(), at, original.paymentTerms()), cancelled);
         assertEquals(BookingStatus.PENDING_PAYMENT, original.status());
         assertEquals(CREATED, original.statusChangedAt());
     }

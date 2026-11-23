@@ -37,7 +37,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * HTTP/JWT thật → pricing/identity/rental/vehicle → booking/availability → PostgreSQL thật.
- * Chỉ đồng hồ được thay; metadata giấy tờ dùng fixture giả đã xác minh, không mock cổng điều kiện thuê.
+ * Đồng hồ được thay; một test đổi nguồn hướng dẫn chuyển khoản để kiểm bản sao bất biến.
+ * Metadata giấy tờ dùng fixture giả đã xác minh, không mock cổng điều kiện thuê.
  * Không có transaction bao ngoài test, mọi assertion đọc sau khi request đã commit/rollback.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -58,6 +59,8 @@ class BookingApiIntegrationTest {
     @Autowired private ReadVehiclePort vehicles;
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private SqlLoader sql;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.carrental.payment.application.port.out.PaymentGateway paymentGateway;
     @MockitoBean(name = "applicationClock") private Clock clock;
 
     /** Mọi module dùng cùng mốc, để hạn báo giá/giữ chỗ và JWT không lệch nhau. */
@@ -88,6 +91,13 @@ class BookingApiIntegrationTest {
         long deposit = BigDecimal.valueOf(total).multiply(new BigDecimal("0.30"))
                 .setScale(-3, RoundingMode.HALF_UP).longValueExact();
         assertEquals(deposit, created.path("deposit").longValue());
+        var transfer = created.path("depositTransfer");
+        assertEquals(Set.of("bankCode", "accountNumber", "accountHolder", "amount", "content"), Set.copyOf(transfer.propertyNames()));
+        assertEquals("LOCAL-TEST-BANK", transfer.path("bankCode").asString());
+        assertEquals("0000123456", transfer.path("accountNumber").asString());
+        assertEquals("LOCAL TEST COMPANY", transfer.path("accountHolder").asString());
+        assertEquals(deposit, transfer.path("amount").longValue());
+        assertEquals(code, transfer.path("content").asString());
         assertEquals(total - deposit, created.path("balance").longValue());
         assertEquals(0, created.path("depositRatio").decimalValue().compareTo(new BigDecimal("0.30")));
         assertEquals("PENDING_PAYMENT", created.path("status").asString());
@@ -106,6 +116,30 @@ class BookingApiIntegrationTest {
         assertEquals(created.path("branchCode").asString(), stored.branchCode());
         assertEquals(owner.code(), stored.customerAccountCode());
         assertCounts(owner, stored.vehicleCode(), 1, 1);
+    }
+
+    /** BR-240/ADR-0014: đổi nguồn chỉ áp đơn mới; GET, huỷ và replay dùng nguyên snapshot. */
+    @Test
+    void companyBankChangeDoesNotRewriteExistingBookingOrReplay() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var quote = quote(owner, vehicle(5), "DAILY");
+        String key = UUID.randomUUID().toString();
+        var created = bookingSuccess(create(owner, quote, key), 201);
+        var newer = new com.carrental.payment.domain.DepositPaymentTerms("LOCAL-OTHER-BANK", "0000999999", "OTHER LOCAL COMPANY", Duration.ofHours(17));
+        org.mockito.Mockito.doReturn(newer).when(paymentGateway).depositTerms();
+        org.mockito.Mockito.clearInvocations(paymentGateway);
+        String code = created.path("code").asString();
+        assertEquals(created, bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200));
+        assertEquals(created, bookingSuccess(create(owner, quote, key), 201));
+        var cancelled = bookingSuccess(send("POST", PATH + "/" + code + "/cancel", null, owner.token(), null), 200);
+        assertEquals(created.path("depositTransfer"), cancelled.path("depositTransfer"));
+        assertEquals(created, bookingSuccess(create(owner, quote, key), 201));
+        org.mockito.Mockito.verifyNoInteractions(paymentGateway);
+        var other = customer(true, "B", "2025-01-01");
+        var next = bookingSuccess(create(other, quote(other, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        assertEquals("0000999999", next.path("depositTransfer").path("accountNumber").asString());
+        assertEquals(Duration.ofHours(17), reads.loadOwned(next.path("code").asString(), other.code()).orElseThrow()
+                .paymentTerms().orElseThrow().declaredHoldDuration());
     }
 
     /** security-guideline §2: mã có thật nhưng sai chủ không lộ snapshot hoặc sự tồn tại. */
@@ -492,7 +526,7 @@ class BookingApiIntegrationTest {
         var data = success(response, status);
         assertEquals(Set.of("code", "quoteCode", "vehicleCode", "branchCode", "startAt", "endAt", "rentalType",
                 "driveMode", "pickupMethod", "lines", "rentalAmount", "insuranceFee", "totalAmount", "depositRatio",
-                "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt"), Set.copyOf(data.propertyNames()));
+                "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt", "depositTransfer"), Set.copyOf(data.propertyNames()));
         assertTrue(data.path("code").asString().matches("DT-[0-9]{4}-[A-Z0-9]{6}"));
         for (var line : data.path("lines")) assertEquals(Set.of("type", "dayType", "startAt", "hours", "dailyRate", "uplift", "amount"),
                 Set.copyOf(line.propertyNames()));

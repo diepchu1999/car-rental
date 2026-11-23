@@ -16,7 +16,7 @@ final class BookingPersistenceFixtures {
     static Booking booking(String suffix, String owner, Instant at) {
         return Booking.create("DT-2611-" + suffix, owner, "BG-2611-" + suffix, "XE-TEST01", "CN-TEST01",
                 "KL-" + suffix, START, END, RentalType.DAILY, DriveMode.SELF_DRIVE, PickupMethod.BRANCH,
-                price(), terms(), at.plusSeconds(2220), at);
+                price(), terms(), at.plusSeconds(2220), at, com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
     }
 
     /** Cửa sổ đúng 24 giờ, key cố ý nhận từ test để kiểm phạm vi và tranh chấp. */

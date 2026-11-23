@@ -1,5 +1,6 @@
 -- BR-131: chỉ bỏ qua trùng mã; unique đơn chờ của khách phải ném lỗi.
 INSERT INTO booking.booking (
+    company_bank_code, company_account_number, company_account_holder, declared_hold_duration_seconds,
     code,
     customer_account_code,
     quote_code,
@@ -32,6 +33,7 @@ INSERT INTO booking.booking (
     created_at,
     status_changed_at
 ) VALUES (
+    :company_bank_code, :company_account_number, :company_account_holder, :declared_hold_duration_seconds,
     :code,
     :customer_account_code,
     :quote_code,

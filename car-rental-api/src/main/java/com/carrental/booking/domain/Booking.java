@@ -29,11 +29,12 @@ import java.util.Optional;
  * @param status trạng thái đã lưu
  * @param createdAt mốc tạo đơn
  * @param statusChangedAt mốc chuyển trạng thái gần nhất
+ * @param paymentTerms bản sao thanh toán; rỗng chỉ với đơn cũ trước Task 10
  */
 public record Booking(String code, String customerAccountCode, String quoteCode, String vehicleCode,
         String branchCode, String reservationCode, Instant startAt, Instant endAt, RentalType rentalType,
         DriveMode driveMode, PickupMethod pickupMethod, BookingPriceSnapshot price, BookingRentalTerms rentalTerms,
-        Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt) {
+        Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms) {
     /** Bảo vệ cấu trúc khi tạo và khôi phục; đơn đã hết hạn vẫn đọc được để job xử lý. */
     public Booking {
         requireCode(code, "DT-[0-9]{2}(0[1-9]|1[0-2])-[A-Z0-9]{6}");
@@ -53,6 +54,7 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(rentalTerms, "rentalTerms");
         Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(paymentTerms, "paymentTerms");
         if (!endAt.isAfter(startAt) || !holdExpiresAt.isAfter(createdAt) || statusChangedAt.isBefore(createdAt)) {
             throw new IllegalArgumentException("Invalid booking timestamps.");
         }
@@ -62,10 +64,10 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
     public static Booking create(String code, String customerAccountCode, String quoteCode, String vehicleCode,
             String branchCode, String reservationCode, Instant startAt, Instant endAt, RentalType rentalType,
             DriveMode driveMode, PickupMethod pickupMethod, BookingPriceSnapshot price,
-            BookingRentalTerms rentalTerms, Instant holdExpiresAt, Instant createdAt) {
+            BookingRentalTerms rentalTerms, Instant holdExpiresAt, Instant createdAt, BookingPaymentTerms paymentTerms) {
         return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                 startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, holdExpiresAt,
-                BookingStatus.PENDING_PAYMENT, createdAt, createdAt);
+                BookingStatus.PENDING_PAYMENT, createdAt, createdAt, Optional.of(paymentTerms));
     }
 
     /**
@@ -101,7 +103,7 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
     private Booking cancelledAt(Instant at) {
         return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                 startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, holdExpiresAt,
-                BookingStatus.CANCELLED, createdAt, at);
+                BookingStatus.CANCELLED, createdAt, at, paymentTerms);
     }
 
     /** Chặn lỗi mốc thời gian do caller nội bộ cung cấp, không cho lịch sử trạng thái đi lùi. */

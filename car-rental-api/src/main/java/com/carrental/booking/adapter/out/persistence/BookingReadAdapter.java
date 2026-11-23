@@ -7,6 +7,7 @@ import com.carrental.booking.domain.Booking;
 import com.carrental.booking.application.query.BookingPagePosition;
 import com.carrental.booking.application.view.BookingListItem;
 import com.carrental.shared.sql.SqlLoader;
+import com.carrental.shared.sql.SensitiveSql;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
@@ -39,8 +40,8 @@ class BookingReadAdapter implements ReadBookingPort {
     /** Đọc cho job, không kiểm CallerDirectory ngoài HTTP, không định giá lại. */
     @Override
     public Optional<Booking> loadForExpiry(String code) {
-        return DataAccessUtils.optionalResult(jdbc.query(forExpiry, Map.of("code", code), BookingRowMappers.HEADER))
-                .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE)));
+        return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(forExpiry, Map.of("code", code), BookingRowMappers.HEADER))
+                .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE))));
     }
 
     /** Dùng hạn đã đóng băng, trả tham chiếu tối thiểu thay vì tải mọi dòng giá. */
@@ -54,9 +55,9 @@ class BookingReadAdapter implements ReadBookingPort {
     /** Không truy vấn dòng con khi sai chủ; không nuốt lỗi toàn vẹn hoặc dữ liệu hỏng. */
     @Override
     public Optional<Booking> loadOwned(String code, String customerAccountCode) {
-        return DataAccessUtils.optionalResult(jdbc.query(find,
+        return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(find,
                 Map.of("code", code, "customerAccountCode", customerAccountCode), BookingRowMappers.HEADER))
-                .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE)));
+                .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE))));
     }
 
     /** Một truy vấn metadata có LIMIT tại PostgreSQL; không tải aggregate/dòng giá từng đơn. */

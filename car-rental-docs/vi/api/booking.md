@@ -92,7 +92,14 @@ Response 201, `Location: /api/v1/client/bookings/DT-2611-9M2Q4A`:
     "status": "PENDING_PAYMENT",
     "holdExpiresAt": "2026-11-10T04:00:00Z",
     "createdAt": "2026-11-10T03:00:00Z",
-    "statusChangedAt": "2026-11-10T03:00:00Z"
+    "statusChangedAt": "2026-11-10T03:00:00Z",
+    "depositTransfer": {
+      "bankCode": "LOCAL-TEST-BANK",
+      "accountNumber": "0000123456",
+      "accountHolder": "LOCAL TEST COMPANY",
+      "amount": 330000,
+      "content": "DT-2611-9M2Q4A"
+    }
   },
   "error": null
 }
@@ -102,6 +109,14 @@ Ví dụ dùng bảo hiểm local thử 100.000 VND/ngày và giữ chỗ một 
 `lines` cùng cấu trúc [dòng báo giá](pricing.md), chỉ chứa tiền thuê; bảo hiểm là khoản riêng.
 Tiền là nguyên VND, tỷ lệ dạng `0.3 = 30%`. `startAt`/`endAt` là giờ nhận/trả thực tế, không chứa đệm.
 Không trả chủ nội bộ, mã khoá lịch, tham số cấu hình hoặc ID CSDL. Không điền km/phí trả trễ/nhiên liệu giả.
+
+`depositTransfer` (BR-240) là hướng dẫn chuyển cọc: mã ngân hàng, số tài khoản công ty (chuỗi, giữ số 0 đầu),
+tên chủ tài khoản, `amount` bằng `deposit`, `content` bằng mã đơn. Ví dụ trên dùng tài khoản **giả local**.
+Tài khoản công ty được đóng băng lúc tạo đơn (ADR-0014); GET, huỷ và phát lại cùng Idempotency-Key giữ nguyên
+bản sao dù cấu hình hiện tại đã đổi. Client không được quyết định tài khoản nhận, số tiền hoặc nội dung chuyển.
+Đơn cũ trước khi có bản sao thanh toán trả `depositTransfer: null`; vẫn đọc/huỷ được, không backfill dữ liệu giả.
+Đơn đã huỷ vẫn trả thông tin lịch sử, không phải yêu cầu khách chuyển tiền. Việc đọc hướng dẫn không xác nhận
+đã nhận cọc. Thời lượng giữ thêm BR-238 được lưu nội bộ, không trả thành cấu hình trong response này.
 
 ## Đọc đơn
 

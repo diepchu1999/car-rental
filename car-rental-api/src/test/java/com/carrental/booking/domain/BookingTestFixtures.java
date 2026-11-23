@@ -37,10 +37,15 @@ public final class BookingTestFixtures {
                 LocalTime.of(22, 0), Duration.ofHours(1), Period.ofMonths(6));
     }
 
+    /** Tài khoản giả giống cấu hình test, không phải tài khoản công ty thật. */
+    public static BookingPaymentTerms paymentTerms() {
+        return new BookingPaymentTerms("LOCAL-TEST-BANK", "0000123456", "LOCAL TEST COMPANY", Duration.ofHours(12));
+    }
+
     /** Hạn bất thường 37 phút chứng minh domain không tự đóng cứng lại thành một giờ. */
     public static Booking booking() {
         return Booking.create("DT-2611-TEST01", "TK-OWNER1", "BG-2611-TEST01", "XE-TEST01", "CN-TEST01",
                 "KL-TEST01", START, END, RentalType.DAILY, DriveMode.SELF_DRIVE, PickupMethod.BRANCH,
-                price(), terms(), CREATED.plusSeconds(2_220), CREATED);
+                price(), terms(), CREATED.plusSeconds(2_220), CREATED, com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
     }
 }

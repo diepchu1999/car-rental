@@ -142,7 +142,7 @@ class BookingIdempotencyIntegrationTest {
             assertTrue(bookings.insert(Booking.create(template.code(), template.customerAccountCode(), value.quoteCode(),
                     template.vehicleCode(), template.branchCode(), template.reservationCode(), template.startAt(), template.endAt(),
                     template.rentalType(), template.driveMode(), template.pickupMethod(), template.price(), template.rentalTerms(),
-                    template.holdExpiresAt(), template.createdAt())));
+                    template.holdExpiresAt(), template.createdAt(), com.carrental.booking.domain.BookingTestFixtures.paymentTerms())));
             return null;
         });
         var result = transaction(() -> keys.claim(value));

@@ -35,12 +35,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.postgresql.util.PSQLException;
+import com.carrental.shared.sql.SensitiveSqlFailure;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -164,10 +163,10 @@ class BookingHoldExpiryIntegrationTest {
         when(clock.instant()).thenReturn(DUE);
         jdbc.getJdbcTemplate().execute(sql.load("sql/booking/install_expiry_history_failure_for_test.sql"));
         try {
-            var error = assertThrows(DataIntegrityViolationException.class, () -> expiry.expire(command(broken.booking())));
-            var cause = assertInstanceOf(PSQLException.class, error.getMostSpecificCause());
-            assertEquals("23514", cause.getSQLState());
-            assertEquals("test_expiry_history_failure", cause.getServerErrorMessage().getConstraint());
+            var error = assertThrows(SensitiveSqlFailure.class, () -> expiry.expire(command(broken.booking())));
+            var cause = error;
+            assertEquals("23514", cause.sqlState());
+            assertEquals("test_expiry_history_failure", cause.constraint());
             sweeps.sweep();
             assertPending(broken.booking());
             assertExpired(first.booking());
@@ -284,7 +283,7 @@ class BookingHoldExpiryIntegrationTest {
                 var template = booking();
                 var value = Booking.create("DT-2611-" + suffix, owner == null ? "TK-" + suffix : owner,
                         "BG-2611-" + suffix, "XE-" + suffix, "CN-TEST01", hold.code(), START, END,
-                        template.rentalType(), template.driveMode(), template.pickupMethod(), price(), terms(), hold.holdExpiresAt(), CREATED);
+                        template.rentalType(), template.driveMode(), template.pickupMethod(), price(), terms(), hold.holdExpiresAt(), CREATED, com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
                 assertTrue(writes.insert(value));
                 return new Fixture(value, vehicleId);
             });
