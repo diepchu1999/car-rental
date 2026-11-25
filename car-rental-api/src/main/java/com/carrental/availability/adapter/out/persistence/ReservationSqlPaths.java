@@ -6,6 +6,9 @@ package com.carrental.availability.adapter.out.persistence;
  * <p>Đường dẫn tính từ gốc classpath, không chứa src/main/resources.
  */
 final class ReservationSqlPaths {
+    /** BR-238: hạn và dấu một lần được ghi cùng câu SQL. */
+    static final String EXTEND_HOLD = "sql/availability/extend_hold.sql";
+
 
     /** Đường dẫn câu lệnh chèn khóa lịch mới. */
     static final String INSERT = "sql/availability/insert_reservation.sql";
