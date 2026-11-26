@@ -1,7 +1,14 @@
 package com.carrental.audit.api;
 
-/** Cổng chỉ thêm nhật ký theo BR-130; không cung cấp sửa/xoá hay nhận payload tự do. */
+/** Cổng nhật ký BR-130/213/217 chỉ thêm sự kiện có cấu trúc; không nhận payload tự do. */
 public interface AuditDirectory {
+    /**
+     * BR-213/217: gọi bên trong transaction ghi khoản thu, sau khi kiểm vai/quyền chi nhánh.
+     * recordedAt là mốc máy chủ đã ghi trên khoản thu. Không gọi lại khi phát lại idempotency.
+     * Lỗi audit phải thoát ra để rollback cả tiền; gọi ngoài transaction bị từ chối.
+     */
+    void recordPaymentReceipt(PaymentReceiptAudit receipt);
+
     /**
      * Ghi một lần mở view-session và commit độc lập trước khi trả về.
      * Người gọi phải kiểm quyền trước; nếu ghi thất bại, không được trả dữ liệu/URL ảnh.

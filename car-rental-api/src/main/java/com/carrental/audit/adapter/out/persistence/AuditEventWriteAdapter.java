@@ -2,6 +2,9 @@ package com.carrental.audit.adapter.out.persistence;
 
 import com.carrental.audit.application.port.out.WriteAuditEventPort;
 import com.carrental.audit.domain.AuditEvent;
+import com.carrental.audit.domain.PaymentReceiptAuditEvent;
+import com.carrental.shared.sql.SensitiveSql;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import com.carrental.shared.sql.SqlLoader;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -14,11 +17,29 @@ import java.util.Map;
 class AuditEventWriteAdapter implements WriteAuditEventPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final String insertSql;
+    private final String insertPaymentSql;
 
     /** Tải SQL một lần từ tài nguyên module audit. */
     AuditEventWriteAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
         this.jdbc = jdbc;
         this.insertSql = loader.load("sql/audit/insert_event.sql");
+        this.insertPaymentSql = loader.load("sql/audit/insert_payment_receipt_event.sql");
+    }
+
+    /** Lý do là văn bản tự do: che SQL/bind/exception, kể cả profile sql-log. */
+    @Override
+    public void insertPaymentReceipt(PaymentReceiptAuditEvent event) {
+        SensitiveSql.execute(() -> {
+            int count = jdbc.update(insertPaymentSql, new MapSqlParameterSource()
+                    .addValue("actor", event.actorAccountCode()).addValue("action", event.action())
+                    .addValue("subject", event.subjectAccountCode()).addValue("resource", event.receiptCode())
+                    .addValue("at", OffsetDateTime.ofInstant(event.occurredAt(), ZoneOffset.UTC))
+                    .addValue("requestId", event.requestId()).addValue("booking", event.bookingCode())
+                    .addValue("amount", event.amount()).addValue("role", event.actorRole())
+                    .addValue("actingFor", event.actingForRole()).addValue("reason", event.overrideReason()));
+            if (count != 1) throw new IllegalStateException("Payment audit must write exactly one event.");
+            return null;
+        });
     }
 
     /** Kiểm số dòng ghi, không có ON CONFLICT bỏ mất một lượt mở. */
