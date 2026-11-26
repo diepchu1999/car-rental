@@ -35,7 +35,7 @@ class BookingCancellationService implements CancelBookingUseCase {
     }
 
     /**
-     * Kiểm chủ trong SQL; CAS trạng thái trước khi nhả chỗ để hai yêu cầu không cùng thắng.
+     * Khoá đơn đúng chủ trước khi đọc snapshot; CAS rồi nhả chỗ theo cùng thứ tự với khai báo cọc.
      * Lỗi ở bất kỳ bước ghi nào phải rollback cả đơn, lịch sử và giữ chỗ (BR-304).
      */
     @Override
@@ -44,7 +44,7 @@ class BookingCancellationService implements CancelBookingUseCase {
         var caller = callers.current();
         if (!caller.hasRole("CUSTOMER")) throw DomainException.forbidden(ErrorCode.ACCESS_DENIED);
         Validations.required(command, "command");
-        var original = reads.loadOwned(command.code(), caller.accountCode())
+        var original = reads.loadOwnedForUpdate(command.code(), caller.accountCode())
                 .orElseThrow(() -> DomainException.notFound(ErrorCode.BOOKING_NOT_FOUND));
         var cancelled = original.cancel(clock.instant().truncatedTo(ChronoUnit.MICROS));
         if (!writes.cancelPendingByCustomer(cancelled)) {

@@ -1,5 +1,7 @@
 package com.carrental.booking.adapter.out.persistence;
 
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import com.carrental.booking.application.view.ExpiredBookingHold;
 import java.time.Instant;
 import com.carrental.booking.application.port.out.ReadBookingPort;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Repository;
 class BookingReadAdapter implements ReadBookingPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final String find;
+    private final String lock;
     private final String lines;
     private final String search;
     private final String forExpiry;
@@ -31,6 +34,7 @@ class BookingReadAdapter implements ReadBookingPort {
     BookingReadAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
         this.jdbc = jdbc;
         find = loader.load(BookingSqlPaths.FIND_OWNED);
+        lock = loader.load("sql/booking/lock_owned_booking.sql");
         lines = loader.load(BookingSqlPaths.FIND_LINES);
         search = loader.load(BookingSqlPaths.SEARCH_OWNED);
         forExpiry = loader.load(BookingSqlPaths.FIND_FOR_EXPIRY);
@@ -56,6 +60,15 @@ class BookingReadAdapter implements ReadBookingPort {
     @Override
     public Optional<Booking> loadOwned(String code, String customerAccountCode) {
         return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(find,
+                Map.of("code", code, "customerAccountCode", customerAccountCode), BookingRowMappers.HEADER))
+                .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE))));
+    }
+
+    /** Khoá tồn tại đến cuối use case; không cho gọi ngoài transaction rồi mất khoá ngay. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Booking> loadOwnedForUpdate(String code, String customerAccountCode) {
+        return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(lock,
                 Map.of("code", code, "customerAccountCode", customerAccountCode), BookingRowMappers.HEADER))
                 .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE))));
     }

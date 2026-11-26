@@ -41,7 +41,7 @@ class BookingCancellationServiceTest {
     void cancelsOwnedBookingAndReleasesOnlyAfterWinningUpdate() {
         var original = booking();
         var cancelled = original.cancel(CREATED.plusSeconds(60));
-        when(reads.loadOwned(original.code(), "TK-OWNER1")).thenReturn(Optional.of(original));
+        when(reads.loadOwnedForUpdate(original.code(), "TK-OWNER1")).thenReturn(Optional.of(original));
         when(writes.cancelPendingByCustomer(cancelled)).thenReturn(true);
         assertEquals(BookingDetail.fromBooking(cancelled), service.cancel(new CancelBookingCommand(original.code())));
         var order = inOrder(writes, availability);
@@ -64,7 +64,7 @@ class BookingCancellationServiceTest {
     @Test
     void acceptsCustomerWithAdditionalEmployeeRole() {
         when(callers.current()).thenReturn(new CallerRef("TK-OWNER1", Set.of("CUSTOMER", "DOCUMENT_VERIFIER"), null));
-        when(reads.loadOwned(booking().code(), "TK-OWNER1")).thenReturn(Optional.of(booking()));
+        when(reads.loadOwnedForUpdate(booking().code(), "TK-OWNER1")).thenReturn(Optional.of(booking()));
         when(writes.cancelPendingByCustomer(any())).thenReturn(true);
         service.cancel(new CancelBookingCommand(booking().code()));
         verify(availability).release(booking().reservationCode());
@@ -75,14 +75,14 @@ class BookingCancellationServiceTest {
     void missingOwnedBookingDoesNotWrite() {
         assertFailure(ErrorCode.BOOKING_NOT_FOUND, DomainException.Category.NOT_FOUND,
                 () -> service.cancel(new CancelBookingCommand(booking().code())));
-        verify(reads).loadOwned(booking().code(), "TK-OWNER1");
+        verify(reads).loadOwnedForUpdate(booking().code(), "TK-OWNER1");
         verifyNoInteractions(writes, availability);
     }
 
     /** Bản đã huỷ bị domain chặn trước thao tác ghi hoặc nhả lần nữa. */
     @Test
     void rejectsAlreadyCancelledBooking() {
-        when(reads.loadOwned(booking().code(), "TK-OWNER1"))
+        when(reads.loadOwnedForUpdate(booking().code(), "TK-OWNER1"))
                 .thenReturn(Optional.of(booking().cancel(CREATED.plusSeconds(30))));
         assertFailure(ErrorCode.BOOKING_INVALID_STATUS_TRANSITION, DomainException.Category.RULE_VIOLATION,
                 () -> service.cancel(new CancelBookingCommand(booking().code())));
@@ -92,7 +92,7 @@ class BookingCancellationServiceTest {
     /** Thua CAS không được nhả chỗ của trạng thái mới hoặc giả thành huỷ thành công. */
     @Test
     void lostUpdateDoesNotReleaseReservation() {
-        when(reads.loadOwned(booking().code(), "TK-OWNER1")).thenReturn(Optional.of(booking()));
+        when(reads.loadOwnedForUpdate(booking().code(), "TK-OWNER1")).thenReturn(Optional.of(booking()));
         when(writes.cancelPendingByCustomer(any())).thenReturn(false);
         assertFailure(ErrorCode.BOOKING_INVALID_STATUS_TRANSITION, DomainException.Category.RULE_VIOLATION,
                 () -> service.cancel(new CancelBookingCommand(booking().code())));
@@ -102,7 +102,7 @@ class BookingCancellationServiceTest {
     /** Lỗi nhả chỗ không bị nuốt hoặc đổi thành response thành công; proxy ngoài sẽ rollback. */
     @Test
     void propagatesReleaseFailure() {
-        when(reads.loadOwned(booking().code(), "TK-OWNER1")).thenReturn(Optional.of(booking()));
+        when(reads.loadOwnedForUpdate(booking().code(), "TK-OWNER1")).thenReturn(Optional.of(booking()));
         when(writes.cancelPendingByCustomer(any())).thenReturn(true);
         var failure = new IllegalStateException("Simulated release failure.");
         doThrow(failure).when(availability).release(booking().reservationCode());

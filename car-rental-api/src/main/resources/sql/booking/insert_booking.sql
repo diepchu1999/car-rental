@@ -28,7 +28,7 @@ INSERT INTO booking.booking (
     branch_closes_at,
     minimum_advance_seconds,
     maximum_advance_months,
-    hold_expires_at,
+    hold_expires_at, initial_hold_expires_at,
     status,
     created_at,
     status_changed_at
@@ -61,7 +61,7 @@ INSERT INTO booking.booking (
     :branch_closes_at,
     :minimum_advance_seconds,
     :maximum_advance_months,
-    :hold_expires_at,
+    :hold_expires_at, :hold_expires_at,
     :status,
     :created_at,
     :status_changed_at

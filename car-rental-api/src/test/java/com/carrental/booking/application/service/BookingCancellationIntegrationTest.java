@@ -192,14 +192,14 @@ class BookingCancellationIntegrationTest {
         var forged = new Booking(cancelled.code(), "TK-OTHER1", cancelled.quoteCode(), cancelled.vehicleCode(),
                 cancelled.branchCode(), cancelled.reservationCode(), cancelled.startAt(), cancelled.endAt(),
                 cancelled.rentalType(), cancelled.driveMode(), cancelled.pickupMethod(), cancelled.price(),
-                cancelled.rentalTerms(), cancelled.holdExpiresAt(), cancelled.status(), cancelled.createdAt(), cancelled.statusChangedAt(), cancelled.paymentTerms());
+                cancelled.rentalTerms(), cancelled.holdExpiresAt(), cancelled.status(), cancelled.createdAt(), cancelled.statusChangedAt(), cancelled.paymentTerms(), cancelled.initialHoldExpiresAt(), cancelled.depositDeclaredAt());
         new TransactionTemplate(transactions).executeWithoutResult(status -> assertFalse(writes.cancelPendingByCustomer(forged)));
         assertThrows(IllegalArgumentException.class, () -> new TransactionTemplate(transactions)
                 .executeWithoutResult(status -> writes.cancelPendingByCustomer(original)));
         assertPending(original);
     }
 
-    /** Hai connection đã đọc cùng PENDING: đúng một thắng, một lỗi trạng thái; không lỗi SQL/deadlock lọt ra. */
+    /** Hai connection cùng tranh khoá đơn: đúng một thắng, một lỗi trạng thái; không lỗi SQL/deadlock lọt ra. */
     @Test
     void concurrentCancellationsHaveExactlyOneWinner() throws Exception {
         var fixture = fixture(null);
@@ -207,11 +207,10 @@ class BookingCancellationIntegrationTest {
         var barrier = new CyclicBarrier(2);
         Set<Integer> connections = new ConcurrentSkipListSet<>();
         doAnswer(call -> {
-            Object result = call.callRealMethod();
             connections.add(jdbc.queryForObject(sql.load("sql/booking/read_connection_for_cancellation_test.sql"), Map.of(), Integer.class));
             barrier.await(10, TimeUnit.SECONDS);
-            return result;
-        }).when(reads).loadOwned(fixture.booking().code(), fixture.booking().customerAccountCode());
+            return call.callRealMethod();
+        }).when((ReadBookingPort) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reads)).loadOwnedForUpdate(fixture.booking().code(), fixture.booking().customerAccountCode());
         var pool = Executors.newFixedThreadPool(2);
         List<Object> results;
         try {
@@ -221,7 +220,7 @@ class BookingCancellationIntegrationTest {
         } finally {
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
-            doCallRealMethod().when(reads).loadOwned(fixture.booking().code(), fixture.booking().customerAccountCode());
+            doCallRealMethod().when((ReadBookingPort) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reads)).loadOwnedForUpdate(fixture.booking().code(), fixture.booking().customerAccountCode());
         }
         assertEquals(2, connections.size());
         assertEquals(1, results.stream().filter(BookingDetail.class::isInstance).count(), results.toString());
@@ -231,8 +230,7 @@ class BookingCancellationIntegrationTest {
         assertEquals(DomainException.Category.RULE_VIOLATION, failure.category());
         assertCancelled(fixture.booking(), CANCELLED_AT);
         verify(availability).release(fixture.booking().reservationCode());
-        // Phép thử đảo: tạm bỏ điều kiện status = 'PENDING_PAYMENT' trong SQL huỷ.
-        // Test phải đỏ vì bên thua ghi trùng lịch sử (23505), không còn lỗi domain mong đợi; khôi phục ngay.
+        // Bỏ cả kiểm trạng thái domain và CAS SQL sẽ làm bên thua gặp unique lịch sử thay vì lỗi domain.
     }
 
     /** Tạo giữ chỗ thật rồi ghi fixture đơn trong cùng transaction, không cần sửa dữ liệu local. */

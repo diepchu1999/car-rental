@@ -457,6 +457,85 @@ class BookingApiIntegrationTest {
         return codes;
     }
 
+    /** BR-214/238: thiếu ngân hàng không gia hạn; lưu ngân hàng rồi báo đúng một lần, replay vẫn nguyên bản. */
+    @Test void declaresDepositThroughHttpAndReplaysOriginalCreation() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var quote = quote(owner, vehicle(5), "DAILY"); String key = UUID.randomUUID().toString();
+        var created = bookingSuccess(create(owner, quote, key), 201);
+        String code = created.path("code").asString(); String path = PATH + "/" + code + "/deposit-declarations";
+        error(send("POST", path, null, owner.token(), null), 422, "BANK_ACCOUNT_REQUIRED");
+        assertEquals(created, bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200));
+        registerBank(owner);
+        var at = NOW.plusSeconds(60); when(clock.instant()).thenReturn(at);
+        var declared = bookingSuccess(send("POST", path, Map.of("amount", 1, "holdExpiresAt", "2099-01-01T00:00:00Z",
+                "declaredAt", "2099-01-01T00:00:00Z"), owner.token(), null), 200);
+        assertEquals("DECLARED", declared.path("depositStatus").asString());
+        assertEquals("PENDING_PAYMENT", declared.path("status").asString());
+        assertEquals(at, Instant.parse(declared.path("depositDeclaredAt").asString()));
+        assertEquals(at.plus(Duration.ofHours(12)), Instant.parse(declared.path("holdExpiresAt").asString()));
+        assertEquals(created.path("deposit"), declared.path("deposit"));
+        assertEquals(created.path("depositTransfer"), declared.path("depositTransfer"));
+        assertEquals(created, bookingSuccess(create(owner, quote, key), 201));
+        assertEquals(declared, bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200));
+        error(send("POST", path, null, owner.token(), null), 409, "DEPOSIT_ALREADY_DECLARED");
+        var cancelled = bookingSuccess(send("POST", PATH + "/" + code + "/cancel", null, owner.token(), null), 200);
+        assertEquals(declared.path("holdExpiresAt"), cancelled.path("holdExpiresAt"));
+        assertEquals(declared.path("depositDeclaredAt"), cancelled.path("depositDeclaredAt"));
+        assertEquals("RELEASED", cancellationState(code).get("reservation_status"));
+    }
+
+    /** Sai chủ/không tồn tại cùng 404; thiếu token 401; vai nhân viên thuần 403. */
+    @Test void declarationChecksAuthenticationRoleAndOwnership() throws Exception {
+        var owner = customer(true, "B", "2025-01-01"); var other = customer(false, "B", "2025-01-01");
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String path = PATH + "/" + created.path("code").asString() + "/deposit-declarations";
+        error(send("POST", path, null, other.token(), null), 404, "BOOKING_NOT_FOUND");
+        error(send("POST", PATH + "/DT-2611-ABSENT/deposit-declarations", null, other.token(), null), 404, "BOOKING_NOT_FOUND");
+        error(send("POST", path, null, null, null), 401, "UNAUTHENTICATED");
+        for (String token : List.of(tokens.adminToken(clock), tokens.branchStaffToken(clock), tokens.documentVerifierToken(clock)))
+            error(send("POST", path, null, token, null), 403, "ACCESS_DENIED");
+    }
+
+    /** Hai request HTTP thật: chỉ một 200, lần kia 409; không ghi nhận tiền từ lời khai của khách. */
+    @Test void concurrentHttpDepositDeclarationsHaveOneWinner() throws Exception {
+        var owner = customer(true, "B", "2025-01-01"); registerBank(owner);
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString(); var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<HttpResponse<String>> action = () -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return send("POST", PATH + "/" + code + "/deposit-declarations", null, owner.token(), null);
+            };
+            var first = pool.submit(action); var second = pool.submit(action);
+            var results = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+            assertEquals(List.of(200, 409), results.stream().map(HttpResponse::statusCode).sorted().toList());
+            error(results.stream().filter(r -> r.statusCode() == 409).findFirst().orElseThrow(), 409, "DEPOSIT_ALREADY_DECLARED");
+        }
+        var state = jdbc.queryForMap(sql.load("sql/booking/read_declaration_state_for_test.sql"), Map.of("code", code));
+        assertEquals(state.get("booking_expiry"), state.get("reservation_expiry"));
+        assertEquals(state.get("deposit_declared_at"), state.get("hold_extended_at"));
+        assertEquals(0L, state.get("receipts"));
+    }
+
+    /** Thời lượng lấy từ bản sao 17 giờ đã tạo, không phải hằng 12 giờ hay cấu hình hiện tại. */
+    @Test void declarationUsesFrozenDurationAfterGatewayChanges() throws Exception {
+        var owner = customer(true, "B", "2025-01-01"); registerBank(owner);
+        org.mockito.Mockito.doReturn(new com.carrental.payment.domain.DepositPaymentTerms(
+                "LOCAL-TEST-BANK", "0000123456", "LOCAL TEST COMPANY", Duration.ofHours(17)))
+                .when(paymentGateway).depositTerms();
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        org.mockito.Mockito.doCallRealMethod().when(paymentGateway).depositTerms();
+        String code = created.path("code").asString();
+        var declared = bookingSuccess(send("POST", PATH + "/" + code + "/deposit-declarations", null, owner.token(), null), 200);
+        assertEquals(NOW.plus(Duration.ofHours(17)), Instant.parse(declared.path("holdExpiresAt").asString()));
+    }
+
+    /** Dùng API thật lưu tài khoản giả, không can thiệp trực tiếp bảng identity. */
+    private void registerBank(Customer owner) throws Exception {
+        success(send("PUT", "/api/v1/client/accounts/me/bank-account",
+                Map.of("bankCode", "LOCAL TEST", "accountNumber", "0000123456", "accountHolder", "LOCAL TEST CUSTOMER"), owner.token(), null), 200);
+    }
+
     /** Tạo tài khoản bằng HTTP rồi gắn metadata giả, không giả CallerDirectory hay bỏ consent. */
     private Customer customer(boolean verified, String licenseClass, String issuedOn) throws Exception {
         String token = tokens.newCustomerToken(clock);
@@ -526,7 +605,7 @@ class BookingApiIntegrationTest {
         var data = success(response, status);
         assertEquals(Set.of("code", "quoteCode", "vehicleCode", "branchCode", "startAt", "endAt", "rentalType",
                 "driveMode", "pickupMethod", "lines", "rentalAmount", "insuranceFee", "totalAmount", "depositRatio",
-                "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt", "depositTransfer"), Set.copyOf(data.propertyNames()));
+                "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt", "depositTransfer", "depositStatus", "depositDeclaredAt"), Set.copyOf(data.propertyNames()));
         assertTrue(data.path("code").asString().matches("DT-[0-9]{4}-[A-Z0-9]{6}"));
         for (var line : data.path("lines")) assertEquals(Set.of("type", "dayType", "startAt", "hours", "dailyRate", "uplift", "amount"),
                 Set.copyOf(line.propertyNames()));

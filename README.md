@@ -121,7 +121,11 @@ CAR_RENTAL_PAYMENT_DECLARED_HOLD_DURATION=PT12H
 đổi cấu hình rồi restart chỉ áp cho đơn tạo sau đó. `depositTransfer` trong chi tiết đơn cho biết
 tài khoản nhận, đúng số cọc và nội dung chuyển là mã đơn. Đơn cũ thiếu bản sao trả `depositTransfer: null`,
 vẫn đọc/huỷ được; không tự điền tài khoản hiện tại vào lịch sử. Lấy hướng dẫn không xác nhận đã nhận tiền.
-Collection [payment](postman/task-10-payment.postman_collection.json) có các thư mục quan sát và kiểm tra tự động.
+Khách báo đã chuyển bằng `POST /api/v1/client/bookings/{code}/deposit-declarations` khi đơn còn chờ,
+còn hạn và đã đăng ký ngân hàng. Cọc chuyển `DECLARED`, hạn mới bằng `depositDeclaredAt` cộng thời lượng
+đã đóng băng; chỉ một lần, chưa phải xác nhận đã nhận tiền. GET đơn trả hạn mới; phát lại yêu cầu tạo đơn
+vẫn trả hạn ban đầu. Collection [payment](postman/task-10-payment.postman_collection.json) có các folder
+chạy bằng Runner theo vai; ngân hàng giả chỉ được đăng ký nếu khách thử chưa có ngân hàng.
 
 **Bảng hạng GPLX (BR-128):** khai báo tại `car-rental.identity.license-classes` trong
 `car-rental-api/src/main/resources/application.yml`: `cutover-date` hiện là `2025-01-01`,

@@ -122,6 +122,6 @@ class BookingPaymentTermsPersistenceIntegrationTest {
     private Booking copy(Booking value, Optional<BookingPaymentTerms> terms) {
         return new Booking(value.code(), value.customerAccountCode(), value.quoteCode(), value.vehicleCode(), value.branchCode(),
                 value.reservationCode(), value.startAt(), value.endAt(), value.rentalType(), value.driveMode(), value.pickupMethod(),
-                value.price(), value.rentalTerms(), value.holdExpiresAt(), value.status(), value.createdAt(), value.statusChangedAt(), terms);
+                value.price(), value.rentalTerms(), value.holdExpiresAt(), value.status(), value.createdAt(), value.statusChangedAt(), terms, value.initialHoldExpiresAt(), value.depositDeclaredAt());
     }
 }

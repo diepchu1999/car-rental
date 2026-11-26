@@ -31,7 +31,7 @@ class BookingTest {
         var restored = new Booking(booking.code(), booking.customerAccountCode(), booking.quoteCode(),
                 booking.vehicleCode(), booking.branchCode(), booking.reservationCode(), START, END,
                 booking.rentalType(), booking.driveMode(), booking.pickupMethod(), booking.price(), booking.rentalTerms(),
-                booking.holdExpiresAt(), BookingStatus.PENDING_PAYMENT, CREATED, CREATED, booking.paymentTerms());
+                booking.holdExpiresAt(), BookingStatus.PENDING_PAYMENT, CREATED, CREATED, booking.paymentTerms(), booking.initialHoldExpiresAt(), booking.depositDeclaredAt());
         assertEquals(booking, restored);
     }
 

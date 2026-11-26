@@ -38,6 +38,6 @@ final class BookingCreationFixtures {
         return new Booking(value.code(), value.customerAccountCode(), value.quoteCode(), value.vehicleCode(),
                 value.branchCode(), value.reservationCode(), value.startAt(), value.endAt(), value.rentalType(),
                 value.driveMode(), value.pickupMethod(), value.price(), value.rentalTerms(), value.holdExpiresAt(),
-                BookingStatus.CANCELLED, value.createdAt(), value.createdAt().plusSeconds(60), value.paymentTerms());
+                BookingStatus.CANCELLED, value.createdAt(), value.createdAt().plusSeconds(60), value.paymentTerms(), value.initialHoldExpiresAt(), value.depositDeclaredAt());
     }
 }

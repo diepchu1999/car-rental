@@ -23,6 +23,7 @@ Gửi `Authorization: Bearer <access-token>`, `X-Client-Platform`, `X-Client-Ver
 | POST | `/api/v1/client/bookings` | 201, Location theo mã đơn; phát lại cũng 201 |
 | GET | `/api/v1/client/bookings/{code}` | 200, trạng thái hiện tại và snapshot đã lưu |
 | GET | `/api/v1/client/bookings` | 200, trang đơn riêng của khách theo cursor |
+| POST | `/api/v1/client/bookings/{code}/deposit-declarations` | 200, cọc DECLARED và hạn giữ chỗ hiện tại |
 | POST | `/api/v1/client/bookings/{code}/cancel` | 200, đơn CANCELLED với snapshot giữ nguyên |
 
 Mã `DT-<yymm>-<6>` dùng tháng tạo theo giờ Việt Nam. Không đưa ID số lên URL hoặc response.
@@ -90,6 +91,8 @@ Response 201, `Location: /api/v1/client/bookings/DT-2611-9M2Q4A`:
     "deposit": 330000,
     "balance": 770000,
     "status": "PENDING_PAYMENT",
+    "depositStatus": "PENDING",
+    "depositDeclaredAt": null,
     "holdExpiresAt": "2026-11-10T04:00:00Z",
     "createdAt": "2026-11-10T03:00:00Z",
     "statusChangedAt": "2026-11-10T03:00:00Z",
@@ -118,9 +121,39 @@ bản sao dù cấu hình hiện tại đã đổi. Client không được quy�
 Đơn đã huỷ vẫn trả thông tin lịch sử, không phải yêu cầu khách chuyển tiền. Việc đọc hướng dẫn không xác nhận
 đã nhận cọc. Thời lượng giữ thêm BR-238 được lưu nội bộ, không trả thành cấu hình trong response này.
 
+## Khách báo đã chuyển cọc
+
+`POST /api/v1/client/bookings/{code}/deposit-declarations`, không cần body. BR-214/238:
+chỉ chủ có vai CUSTOMER và consent hợp lệ; phải có tài khoản ngân hàng đã đăng ký.
+Đơn phải `PENDING_PAYMENT`, còn hạn (`thời điểm báo < holdExpiresAt`), chưa từng báo và có bản sao
+điều kiện thanh toán. Đơn cũ thiếu `depositTransfer` vẫn chỉ đọc/huỷ, không điền dữ liệu giả.
+
+Thành công HTTP 200 trả cấu trúc chi tiết đơn: `status` vẫn `PENDING_PAYMENT`,
+`depositStatus = DECLARED`, `depositDeclaredAt` là thời điểm hệ thống ghi nhận.
+`holdExpiresAt = depositDeclaredAt + thời lượng đã đóng băng lúc tạo đơn` (mặc định 12 giờ).
+Dấu khai báo và hạn ở booking/availability cùng commit hoặc cùng rollback.
+Đây là **lời khai của khách**, không phải xác nhận kế toán: không ghi khoản tiền đã nhận.
+Không nhận số tiền, thời điểm báo hoặc thời lượng do client tự chọn.
+
+- Thiếu ngân hàng: `422 BANK_ACCOUNT_REQUIRED`; đăng ký qua [API tài khoản](identity.md) rồi thử lại.
+- Báo lần hai: `409 DEPOSIT_ALREADY_DECLARED`; không gia hạn lần nữa.
+- Đúng hoặc sau hạn, trong khi đơn vẫn chờ: `422 HOLD_EXPIRED`.
+- Đơn không còn chờ hoặc đơn cũ thiếu điều kiện thanh toán: `422 BOOKING_INVALID_STATUS_TRANSITION`.
+- Sai chủ/mã không tồn tại: `404 BOOKING_NOT_FOUND`; thiếu token `401`, vai không có CUSTOMER `403 ACCESS_DENIED`.
+
+Thao tác này không ghi nhận tiền và không dùng `Idempotency-Key`; gửi lại là lần báo thứ hai.
+Nếu mất response, GET đơn để đọc dấu khai báo hiện tại. Phát lại **yêu cầu tạo đơn** với key còn hạn
+vẫn trả kết quả tạo ban đầu: `PENDING`, `depositDeclaredAt: null` và hạn giữ chỗ ban đầu.
+GET/huỷ trả hạn hiện tại; huỷ hoặc hết hạn không xoá dấu khai báo đã lưu.
+
+Trong collection payment, chạy `Part 3.2` theo thứ tự A (ADMIN), B (CUSTOMER đủ giấy tờ),
+C (CUSTOMER khác), D (BRANCH_STAFF). Chạy mỗi folder từ request 01 bằng Runner.
+B giữ nguyên ngân hàng đã có; request 06–07 chỉ chạy khi khách chưa đăng ký, còn lại được skip rõ ràng.
+Đặt `t10dExpectedHoldSeconds` theo cấu hình dùng lúc tạo fixture (mặc định `43200`).
+
 ## Đọc đơn
 
-GET trả cùng cấu trúc response, nhưng `status`/`statusChangedAt` là **trạng thái hiện đang lưu**.
+GET trả cùng cấu trúc response với trạng thái đơn, dấu khai báo cọc và hạn giữ chỗ **hiện đang lưu**.
 Không tự huỷ theo đồng hồ, gia hạn hold, gọi lại pricing hoặc kiểm lại giấy tờ. Đơn hết hạn giữ chỗ vẫn đọc được.
 Kiểm chủ trong SQL trước khi đọc dòng giá. Mã có nội dung được tra nguyên văn, không đổi hoa thường/cắt khoảng trắng.
 

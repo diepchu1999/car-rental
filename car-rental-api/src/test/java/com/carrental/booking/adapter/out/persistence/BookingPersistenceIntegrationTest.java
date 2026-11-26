@@ -92,7 +92,7 @@ class BookingPersistenceIntegrationTest {
         var second = new Booking(template.code(), template.customerAccountCode(), template.quoteCode(), template.vehicleCode(),
                 template.branchCode(), first.reservationCode(), template.startAt(), template.endAt(), template.rentalType(),
                 template.driveMode(), template.pickupMethod(), template.price(), template.rentalTerms(), template.holdExpiresAt(),
-                template.status(), template.createdAt(), template.statusChangedAt(), template.paymentTerms());
+                template.status(), template.createdAt(), template.statusChangedAt(), template.paymentTerms(), template.initialHoldExpiresAt(), template.depositDeclaredAt());
         inTransaction(() -> writes.insert(first));
         var failure = assertThrows(SensitiveSqlFailure.class, () -> inTransaction(() -> writes.insert(second)));
         var cause = failure;

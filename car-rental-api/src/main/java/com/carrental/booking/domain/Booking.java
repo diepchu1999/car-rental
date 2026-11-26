@@ -1,5 +1,6 @@
 package com.carrental.booking.domain;
 
+import java.time.temporal.ChronoUnit;
 import com.carrental.shared.error.DomainException;
 import com.carrental.shared.error.ErrorCode;
 import com.carrental.shared.rental.DriveMode;
@@ -30,11 +31,14 @@ import java.util.Optional;
  * @param createdAt mốc tạo đơn
  * @param statusChangedAt mốc chuyển trạng thái gần nhất
  * @param paymentTerms bản sao thanh toán; rỗng chỉ với đơn cũ trước Task 10
+ * @param initialHoldExpiresAt hạn khi tạo để phát lại kết quả ban đầu
+ * @param depositDeclaredAt dấu báo chuyển một lần, không phải xác nhận đã nhận tiền
  */
 public record Booking(String code, String customerAccountCode, String quoteCode, String vehicleCode,
         String branchCode, String reservationCode, Instant startAt, Instant endAt, RentalType rentalType,
         DriveMode driveMode, PickupMethod pickupMethod, BookingPriceSnapshot price, BookingRentalTerms rentalTerms,
-        Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms) {
+        Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms,
+        Instant initialHoldExpiresAt, Optional<Instant> depositDeclaredAt) {
     /** Bảo vệ cấu trúc khi tạo và khôi phục; đơn đã hết hạn vẫn đọc được để job xử lý. */
     public Booking {
         requireCode(code, "DT-[0-9]{2}(0[1-9]|1[0-2])-[A-Z0-9]{6}");
@@ -46,6 +50,9 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
         requireTimestamp(startAt);
         requireTimestamp(endAt);
         requireTimestamp(holdExpiresAt);
+        requireTimestamp(initialHoldExpiresAt);
+        Objects.requireNonNull(depositDeclaredAt, "depositDeclaredAt");
+        depositDeclaredAt.ifPresent(Booking::requireTimestamp);
         requireTimestamp(createdAt);
         requireTimestamp(statusChangedAt);
         Objects.requireNonNull(rentalType, "rentalType");
@@ -55,6 +62,19 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
         Objects.requireNonNull(rentalTerms, "rentalTerms");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(paymentTerms, "paymentTerms");
+        if (!initialHoldExpiresAt.isAfter(createdAt)
+                || (depositDeclaredAt.isEmpty() && !holdExpiresAt.equals(initialHoldExpiresAt))) {
+            throw new IllegalArgumentException("Invalid initial hold expiry.");
+        }
+        if (depositDeclaredAt.isPresent()) {
+            var at = depositDeclaredAt.orElseThrow();
+            if (paymentTerms.isEmpty() || at.isBefore(createdAt) || !at.isBefore(initialHoldExpiresAt)
+                    || !holdExpiresAt.isAfter(at)
+                    || !holdExpiresAt.equals(at.plus(paymentTerms.orElseThrow().declaredHoldDuration())
+                            .truncatedTo(ChronoUnit.MICROS))) {
+                throw new IllegalArgumentException("Invalid deposit declaration.");
+            }
+        }
         if (!endAt.isAfter(startAt) || !holdExpiresAt.isAfter(createdAt) || statusChangedAt.isBefore(createdAt)) {
             throw new IllegalArgumentException("Invalid booking timestamps.");
         }
@@ -67,7 +87,7 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
             BookingRentalTerms rentalTerms, Instant holdExpiresAt, Instant createdAt, BookingPaymentTerms paymentTerms) {
         return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                 startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, holdExpiresAt,
-                BookingStatus.PENDING_PAYMENT, createdAt, createdAt, Optional.of(paymentTerms));
+                BookingStatus.PENDING_PAYMENT, createdAt, createdAt, Optional.of(paymentTerms), holdExpiresAt, Optional.empty());
     }
 
     /**
@@ -99,11 +119,29 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
         return Optional.of(cancelledAt(at));
     }
 
+    /** BR-238: chỉ báo một lần, trước hạn; đơn cũ thiếu điều kiện thanh toán chỉ đọc/huỷ. */
+    public void requireDepositDeclaration(Instant at) {
+        requireTransitionTimestamp(at);
+        if (depositDeclaredAt.isPresent()) throw DomainException.conflict(ErrorCode.DEPOSIT_ALREADY_DECLARED);
+        if (status != BookingStatus.PENDING_PAYMENT || paymentTerms.isEmpty()) {
+            throw DomainException.ruleViolation(ErrorCode.BOOKING_INVALID_STATUS_TRANSITION);
+        }
+        if (!at.isBefore(holdExpiresAt)) throw DomainException.ruleViolation(ErrorCode.HOLD_EXPIRED);
+    }
+
+    /** Nhận hạn thực tế từ availability; constructor kiểm nó khớp điều kiện đóng băng. */
+    public Booking declareDeposit(Instant at, Instant extendedUntil) {
+        requireDepositDeclaration(at);
+        return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
+                startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, extendedUntil,
+                status, createdAt, statusChangedAt, paymentTerms, initialHoldExpiresAt, Optional.of(at));
+    }
+
     /** Chỉ đổi trạng thái và mốc chuyển; không tính lại giá hoặc điều kiện của đơn (ADR-0014). */
     private Booking cancelledAt(Instant at) {
         return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                 startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, holdExpiresAt,
-                BookingStatus.CANCELLED, createdAt, at, paymentTerms);
+                BookingStatus.CANCELLED, createdAt, at, paymentTerms, initialHoldExpiresAt, depositDeclaredAt);
     }
 
     /** Chặn lỗi mốc thời gian do caller nội bộ cung cấp, không cho lịch sử trạng thái đi lùi. */

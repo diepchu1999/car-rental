@@ -23,6 +23,7 @@ import static com.carrental.booking.adapter.out.persistence.BookingJdbcValues.*;
 class BookingWriteAdapter implements WriteBookingPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final String insert;
+    private final String declareDeposit;
     private final String insertLine;
     private final String insertCreated;
     private final String cancelByCustomer;
@@ -32,6 +33,7 @@ class BookingWriteAdapter implements WriteBookingPort {
     BookingWriteAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
         this.jdbc = jdbc;
         insert = loader.load(BookingSqlPaths.INSERT);
+        declareDeposit = loader.load("sql/booking/declare_deposit.sql");
         insertLine = loader.load(BookingSqlPaths.INSERT_LINE);
         insertCreated = loader.load(BookingSqlPaths.INSERT_CREATED);
         cancelByCustomer = loader.load(BookingSqlPaths.CANCEL_BY_CUSTOMER);
@@ -45,7 +47,7 @@ class BookingWriteAdapter implements WriteBookingPort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean insert(Booking booking) {
-        if (booking.status() != BookingStatus.PENDING_PAYMENT || !booking.statusChangedAt().equals(booking.createdAt())) {
+        if (booking.depositDeclaredAt().isPresent() || booking.status() != BookingStatus.PENDING_PAYMENT || !booking.statusChangedAt().equals(booking.createdAt())) {
             throw new IllegalArgumentException("Only a newly created booking can be inserted.");
         }
         try { return SensitiveSql.execute(() -> insertProtected(booking)); }
@@ -129,6 +131,24 @@ class BookingWriteAdapter implements WriteBookingPort {
         if (affected == 0) return false;
         if (affected == 1) return true;
         throw new IncorrectUpdateSemanticsDataAccessException("Expected zero or one cancelled booking history event.");
+    }
+
+    /** Không trả thành công khi UPDATE không khớp; mọi lỗi phải rollback gia hạn ở availability. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean declareDeposit(Booking declared) {
+        if (declared.status() != BookingStatus.PENDING_PAYMENT || declared.depositDeclaredAt().isEmpty()) {
+            throw new IllegalArgumentException("Expected a pending booking with a deposit declaration.");
+        }
+        return SensitiveSql.execute(() -> {
+            int affected = jdbc.update(declareDeposit, new MapSqlParameterSource()
+                    .addValue("code", declared.code(), Types.VARCHAR)
+                    .addValue("customerAccountCode", declared.customerAccountCode(), Types.VARCHAR)
+                    .addValue("declaredAt", timestamp(declared.depositDeclaredAt().orElseThrow()), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .addValue("holdExpiresAt", timestamp(declared.holdExpiresAt()), Types.TIMESTAMP_WITH_TIMEZONE));
+            if (affected > 1) throw new IncorrectUpdateSemanticsDataAccessException("Expected at most one deposit declaration.");
+            return affected == 1;
+        });
     }
 
     /** Map snapshot và kiểu JDBC tường minh, không đọc cấu hình hoặc làm tròn lại tiền. */

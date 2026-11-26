@@ -51,7 +51,8 @@ final class BookingRowMappers {
                 rs.getString("insurance_calculation"), rs.getBigDecimal("insurance_value"),
                 rs.getInt("insurance_billing_days"), amounts, terms, instant(rs, "hold_expires_at"),
                 BookingStatus.valueOf(rs.getString("status")), instant(rs, "created_at"), instant(rs, "status_changed_at"),
-                paymentTerms(rs));
+                paymentTerms(rs), instant(rs, "initial_hold_expires_at"),
+                Optional.ofNullable(rs.getObject("deposit_declared_at", OffsetDateTime.class)).map(OffsetDateTime::toInstant));
     }
 
     /** Không đọc config để bù đơn cũ; CHECK ở DB ép bốn cột cùng có/cùng rỗng. */
@@ -71,13 +72,13 @@ final class BookingRowMappers {
             String branchCode, String reservationCode, Instant startAt, Instant endAt, RentalType rentalType,
             DriveMode driveMode, PickupMethod pickupMethod, long dailyRate, String insuranceCalculation,
             BigDecimal insuranceValue, int insuranceBillingDays, BookingAmounts amounts, BookingRentalTerms terms,
-            Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms) {
+            Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms, Instant initialHoldExpiresAt, Optional<Instant> depositDeclaredAt) {
         /** Domain kiểm tính nhất quán giữa tổng và dòng; dữ liệu hỏng không biến thành Optional.empty. */
         Booking booking(List<BookingPriceLine> lines) {
             return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                     startAt, endAt, rentalType, driveMode, pickupMethod,
                     new BookingPriceSnapshot(dailyRate, lines, insuranceCalculation, insuranceValue, insuranceBillingDays, amounts),
-                    terms, holdExpiresAt, status, createdAt, statusChangedAt, paymentTerms);
+                    terms, holdExpiresAt, status, createdAt, statusChangedAt, paymentTerms, initialHoldExpiresAt, depositDeclaredAt);
         }
     }
 }

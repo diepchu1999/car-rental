@@ -15,8 +15,13 @@ import java.util.Optional;
 class BankAccountReadAdapter implements ReadBankAccountPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final String sql;
+    private final String exists;
     BankAccountReadAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
         this.jdbc = jdbc; this.sql = loader.load("sql/identity/find_bank_account.sql");
+        exists = loader.load("sql/identity/exists_bank_account.sql");
+    }
+    @Override public boolean existsByAccountCode(String accountCode) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(exists, Map.of("accountCode", accountCode), Boolean.class));
     }
     @Override public Optional<ProtectedBankAccount> findByAccountCode(String accountCode) {
         return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(sql, Map.of("accountCode", accountCode),

@@ -16,6 +16,9 @@ public interface ReadBookingPort {
     /** Đơn chờ đến hạn, kể cả hold đã được job cũ nhả; chỉ đọc schema booking. */
     List<ExpiredBookingHold> findExpiredPending(Instant expiredAt);
 
+    /** BR-238: khoá đơn đúng chủ trước khi ghi; thứ tự khoá booking rồi availability. */
+    Optional<Booking> loadOwnedForUpdate(String code, String customerAccountCode);
+
     /** Sai chủ có cùng kết quả rỗng như không tồn tại; không lọc hạn hoặc tính lại giá (BR-122). */
     Optional<Booking> loadOwned(String code, String customerAccountCode);
 

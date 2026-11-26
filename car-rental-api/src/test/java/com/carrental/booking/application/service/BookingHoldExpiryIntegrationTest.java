@@ -218,7 +218,7 @@ class BookingHoldExpiryIntegrationTest {
         assertPending(f.booking());
     }
 
-    /** Hai kết nối đều đọc PENDING trước hàng rào: một lịch sử cuối, không deadlock/SQLSTATE lọt ra. */
+    /** Hai kết nối thật cùng bắt đầu tranh chấp: một lịch sử cuối, không deadlock/SQLSTATE lọt ra. */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void expiryRacesAnotherExpiryOrCustomerCancellation(boolean customerCancels) throws Exception {
@@ -227,13 +227,12 @@ class BookingHoldExpiryIntegrationTest {
         var gate = new CyclicBarrier(2);
         Set<Integer> connections = new ConcurrentSkipListSet<>();
         org.mockito.stubbing.Answer<Object> synchronize = call -> {
-            Object found = call.callRealMethod();
             connections.add(jdbc.queryForObject(sql.load("sql/booking/read_connection_for_cancellation_test.sql"), Map.of(), Integer.class));
             gate.await(10, TimeUnit.SECONDS);
-            return found;
+            return call.callRealMethod();
         };
         doAnswer(synchronize).when(reads).loadForExpiry(f.booking().code());
-        if (customerCancels) doAnswer(synchronize).when(reads).loadOwned(f.booking().code(), f.booking().customerAccountCode());
+        if (customerCancels) doAnswer(synchronize).when((ReadBookingPort) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reads)).loadOwnedForUpdate(f.booking().code(), f.booking().customerAccountCode());
         var workers = Executors.newFixedThreadPool(2);
         List<Object> results;
         try {
@@ -244,7 +243,7 @@ class BookingHoldExpiryIntegrationTest {
             workers.shutdownNow();
             assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
             doCallRealMethod().when(reads).loadForExpiry(f.booking().code());
-            doCallRealMethod().when(reads).loadOwned(f.booking().code(), f.booking().customerAccountCode());
+            doCallRealMethod().when((ReadBookingPort) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reads)).loadOwnedForUpdate(f.booking().code(), f.booking().customerAccountCode());
         }
         assertEquals(2, connections.size());
         assertEquals(1, results.stream().filter(value -> Boolean.TRUE.equals(value) || value instanceof BookingDetail).count());

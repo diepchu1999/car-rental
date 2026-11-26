@@ -15,6 +15,10 @@ package com.carrental.shared.error;
  */
 public enum ErrorCode {
 
+    /** BR-214: phải đăng ký ngân hàng trước khi báo chuyển cọc hoặc nhận hoàn; 422. */
+    BANK_ACCOUNT_REQUIRED("A registered bank account is required."),
+    /** BR-238: không cho báo chuyển cọc lần thứ hai; 409. */
+    DEPOSIT_ALREADY_DECLARED("The deposit transfer has already been declared."),
     /** BR-214: khách đọc ngân hàng của mình khi chưa đăng ký; 404. */
     BANK_ACCOUNT_NOT_FOUND("Bank account not found."),
 
