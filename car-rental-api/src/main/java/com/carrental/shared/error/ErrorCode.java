@@ -106,6 +106,12 @@ public enum ErrorCode {
     /** api-guideline §5: key còn hạn đã được dùng với nội dung khác; trả 409. */
     IDEMPOTENCY_KEY_REUSED("The idempotency key was already used with a different request."),
 
+    /** BR-239: cùng giao dịch theo tài khoản công ty đã được ghi; trả 409. */
+    PAYMENT_TRANSACTION_ALREADY_RECORDED("The bank transaction has already been recorded."),
+
+    /** BR-217: quản lý ghi thay phải có lý do; trả 422. */
+    PAYMENT_OVERRIDE_REASON_REQUIRED("A reason is required when recording a payment on behalf of an accountant."),
+
     /** Báo giá không tồn tại khi đọc theo BR-122. */
     QUOTE_NOT_FOUND("The requested quote was not found."),
 
