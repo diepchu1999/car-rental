@@ -531,7 +531,7 @@ không dùng mã đơn. Kết quả tra cứu rảnh không bảo đảm giữ �
 Theo BR-103, backend tự chuyển `HELD` thành `RELEASED` khi `hold_expires_at` đã đến hạn.
 Job luôn được đăng ký, không có công tắc tắt; dùng `applicationClock` chung và không tính lại TTL từ cấu hình hiện tại.
 Với đơn chờ trả cọc, job chuyển đơn thành `CANCELLED`, ghi lịch sử `HOLD_EXPIRED` với tác nhân hệ thống,
-và nhả hold trong cùng transaction của dòng đó. Không thay giá đã đóng băng hoặc xử lý tiền.
+ghi khoản phải hoàn nếu đã nhận tiền, và nhả giữ chỗ trong cùng transaction của dòng đó (BR-215, BR-239).
 
 Nhịp chạy lấy từ `car-rental.availability.hold-sweep-interval`
 (`CAR_RENTAL_HOLD_SWEEP_INTERVAL`, mặc định `PT30S`). Job đợi một nhịp sau khởi động;
@@ -540,7 +540,7 @@ Nhịp phải lớn hơn không. Đây là cấu hình vận hành, không đi q
 
 `BookingHoldExpiryScheduler` xử lý mỗi dòng bằng transaction riêng. Câu ghi kiểm lại trạng thái
 và hạn đã lưu, nên hai instance hoặc khách huỷ cùng lúc chỉ có một lịch sử chuyển trạng thái.
-Dòng lỗi rollback cả đơn, lịch sử và nhả chỗ; log có `Failure summary:`, mã đơn/hold, `job-UUID`
+Dòng lỗi rollback cả đơn, lịch sử, khoản phải hoàn và nhả chỗ. Log có `Failure summary:`, mã đơn/hold, `job-UUID`
 và tên job. Các dòng khác vẫn tiếp tục, dòng lỗi được thử lại ở lượt sau. Lỗi đọc danh sách
 được scheduler ghi nhận và thử lại lượt định kỳ sau.
 

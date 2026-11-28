@@ -15,6 +15,7 @@ import com.carrental.booking.application.view.BookingDetail;
 import com.carrental.booking.domain.Booking;
 import com.carrental.identity.api.CallerRef;
 import com.carrental.identity.adapter.in.internal.ServiceCallerTestScope;
+import com.carrental.payment.api.ReceiptDirectory;
 import com.carrental.shared.error.DomainException;
 import com.carrental.shared.error.ErrorCode;
 import com.carrental.shared.logging.LogEventCapture;
@@ -48,6 +49,7 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import static com.carrental.booking.domain.BookingTestFixtures.*;
+import static com.carrental.booking.application.service.BookingRefundTestFixture.Obligation.cancellation;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -66,6 +68,7 @@ class BookingHoldExpiryIntegrationTest {
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private SqlLoader sql;
+    @Autowired private ReceiptDirectory receipts;
     @MockitoSpyBean private ReadBookingPort reads;
     @MockitoSpyBean private AvailabilityDirectory availability;
     @MockitoBean(name = "applicationClock") private Clock clock;
@@ -129,6 +132,10 @@ class BookingHoldExpiryIntegrationTest {
         var first = fixture(null, null);
         var broken = fixture(null, null);
         var last = fixture(null, null);
+        var ledger = new BookingRefundTestFixture(receipts, jdbc, transactions);
+        ledger.recordPartialReceipt(first.booking(), 30);
+        ledger.recordPartialReceipt(broken.booking(), 40);
+        ledger.recordPartialReceipt(last.booking(), 50);
         var failure = new IllegalStateException("Simulated failure after real release.");
         doAnswer(call -> { call.callRealMethod(); throw failure; })
                 .when(availability).expireHold(broken.booking().reservationCode(), DUE);
@@ -140,6 +147,9 @@ class BookingHoldExpiryIntegrationTest {
             assertExpired(first.booking());
             assertPending(broken.booking());
             assertExpired(last.booking());
+            assertEquals(List.of(cancellation(30, "HOLD_EXPIRY", DUE)), ledger.obligations(first.booking()));
+            assertTrue(ledger.obligations(broken.booking()).isEmpty());
+            assertEquals(List.of(cancellation(50, "HOLD_EXPIRY", DUE)), ledger.obligations(last.booking()));
             assertTrue(logs.events().stream().anyMatch(event -> event.getFormattedMessage().startsWith("Failure summary:")
                     && event.getFormattedMessage().contains(broken.booking().code())
                     && "job-fixture".equals(event.getMDCPropertyMap().get("requestId"))
@@ -150,6 +160,7 @@ class BookingHoldExpiryIntegrationTest {
         }
         sweeps.sweep();
         assertExpired(broken.booking());
+        assertEquals(List.of(cancellation(40, "HOLD_EXPIRY", DUE)), ledger.obligations(broken.booking()));
         assertExpired(first.booking());
         assertExpired(last.booking());
     }
@@ -223,6 +234,8 @@ class BookingHoldExpiryIntegrationTest {
     @ValueSource(booleans = {false, true})
     void expiryRacesAnotherExpiryOrCustomerCancellation(boolean customerCancels) throws Exception {
         var f = fixture(null, null);
+        var ledger = new BookingRefundTestFixture(receipts, jdbc, transactions);
+        ledger.recordPartialReceipt(f.booking(), 30);
         when(clock.instant()).thenReturn(DUE);
         var gate = new CyclicBarrier(2);
         Set<Integer> connections = new ConcurrentSkipListSet<>();
@@ -261,9 +274,11 @@ class BookingHoldExpiryIntegrationTest {
         if (results.stream().anyMatch(BookingDetail.class::isInstance)) {
             assertEquals("CUSTOMER_CANCELLED", state.get("reason"));
             assertEquals(f.booking().customerAccountCode(), state.get("actor_account_code"));
+            assertEquals(List.of(cancellation(30, "CUSTOMER_CANCELLATION", DUE)), ledger.obligations(f.booking()));
         } else {
             assertEquals("HOLD_EXPIRED", state.get("reason"));
             assertNull(state.get("actor_account_code"));
+            assertEquals(List.of(cancellation(30, "HOLD_EXPIRY", DUE)), ledger.obligations(f.booking()));
         }
         var next = availability.hold(f.vehicleId(), new Period(START, END), terms().turnaroundBuffer(), "DT-2611-RACEOK");
         assertNotEquals(f.booking().reservationCode(), next.code());

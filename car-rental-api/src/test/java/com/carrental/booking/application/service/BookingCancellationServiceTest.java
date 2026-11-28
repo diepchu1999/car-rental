@@ -7,6 +7,7 @@ import com.carrental.booking.application.port.out.WriteBookingPort;
 import com.carrental.booking.application.view.BookingDetail;
 import com.carrental.identity.api.CallerDirectory;
 import com.carrental.identity.api.CallerRef;
+import com.carrental.payment.api.RefundDueDirectory;
 import com.carrental.shared.error.DomainException;
 import com.carrental.shared.error.ErrorCode;
 import java.time.Clock;
@@ -26,9 +27,10 @@ class BookingCancellationServiceTest {
     private final CallerDirectory callers = mock(CallerDirectory.class);
     private final ReadBookingPort reads = mock(ReadBookingPort.class);
     private final WriteBookingPort writes = mock(WriteBookingPort.class);
+    private final RefundDueDirectory refunds = mock(RefundDueDirectory.class);
     private final AvailabilityDirectory availability = mock(AvailabilityDirectory.class);
     private final Clock clock = Clock.fixed(CREATED.plusSeconds(60).plusNanos(999), ZoneOffset.UTC);
-    private final BookingCancellationService service = new BookingCancellationService(callers, reads, writes, availability, clock);
+    private final BookingCancellationService service = new BookingCancellationService(callers, reads, writes, refunds, availability, clock);
 
     /** Chủ lấy từ CallerDirectory, không từ command. */
     @BeforeEach
@@ -44,8 +46,10 @@ class BookingCancellationServiceTest {
         when(reads.loadOwnedForUpdate(original.code(), "TK-OWNER1")).thenReturn(Optional.of(original));
         when(writes.cancelPendingByCustomer(cancelled)).thenReturn(true);
         assertEquals(BookingDetail.fromBooking(cancelled), service.cancel(new CancelBookingCommand(original.code())));
-        var order = inOrder(writes, availability);
+        var order = inOrder(writes, refunds, availability);
         order.verify(writes).cancelPendingByCustomer(cancelled);
+        order.verify(refunds).refundCancellation(cancelled.code(), cancelled.customerAccountCode(),
+                cancelled.branchCode(), "CUSTOMER_CANCELLATION", cancelled.statusChangedAt());
         order.verify(availability).release(original.reservationCode());
         verifyNoMoreInteractions(availability);
     }
@@ -96,7 +100,7 @@ class BookingCancellationServiceTest {
         when(writes.cancelPendingByCustomer(any())).thenReturn(false);
         assertFailure(ErrorCode.BOOKING_INVALID_STATUS_TRANSITION, DomainException.Category.RULE_VIOLATION,
                 () -> service.cancel(new CancelBookingCommand(booking().code())));
-        verifyNoInteractions(availability);
+        verifyNoInteractions(refunds, availability);
     }
 
     /** Lỗi nhả chỗ không bị nuốt hoặc đổi thành response thành công; proxy ngoài sẽ rollback. */

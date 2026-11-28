@@ -165,9 +165,12 @@ CUSTOMER kiêm vai nhân viên vẫn được huỷ đơn riêng; ADMIN thuần 
 
 - Chỉ cho phép `PENDING_PAYMENT → CANCELLED`. Huỷ lại trả `422 BOOKING_INVALID_STATUS_TRANSITION`.
 - Đơn sai chủ và mã không tồn tại cùng trả `404 BOOKING_NOT_FOUND`.
-- Không kiểm lại báo giá/giấy tờ/điều kiện thuê hoặc tính lại giá. Không thu/hoàn tiền vì đơn chưa trả cọc.
+- Không kiểm lại báo giá/giấy tờ/điều kiện thuê hoặc tính lại giá.
+- Nếu đã nhận tiền, hệ thống ghi khoản phải hoàn cho số đã nhận trừ phần đã ghi phải hoàn (BR-215, BR-239).
+  Khách chưa đăng ký ngân hàng vẫn huỷ được. Khoản phải hoàn được ghi cả khi job huỷ đơn hết hạn.
 - Đơn còn PENDING_PAYMENT và hold chưa được nhả vẫn có thể được khách huỷ dù đã qua hạn chờ.
-- Trạng thái, lịch sử (chủ đơn, mốc huỷ, lý do CUSTOMER_CANCELLED) và nhả chỗ cùng commit hoặc rollback.
+- Trạng thái, lịch sử (chủ đơn, mốc huỷ, lý do CUSTOMER_CANCELLED), khoản phải hoàn nếu có và nhả chỗ
+  cùng commit hoặc rollback.
 - Hai yêu cầu huỷ đồng thời: một trả 200, một trả 422; không ghi thêm sự kiện huỷ hoặc nhả lần hai.
 
 Response dùng cùng cấu trúc chi tiết đơn: chỉ `status` thành `CANCELLED` và `statusChangedAt` thành mốc huỷ.
@@ -176,7 +179,7 @@ GET sau đó trả trạng thái CANCELLED. Gửi lại request **tạo** với 
 tạo ban đầu (PENDING_PAYMENT), không tạo lại đơn hoặc giữ chỗ. Muốn đặt đơn mới phải dùng key mới và
 báo giá còn hạn; mọi điều kiện đặt xe được kiểm lại.
 
-Chưa hỗ trợ huỷ đơn đã trả cọc/xác nhận trong lát cắt này.
+Chưa hỗ trợ huỷ đơn đã xác nhận trong lát cắt này.
 
 ## Danh sách đơn của khách
 
@@ -304,8 +307,9 @@ không sửa CSDL local hoặc tạo thêm đơn chờ chỉ để có nhiều t
 
 Folder **Part 4.3 - Cancel own pending booking**: chạy riêng A → B → C → D bằng Runner,
 một iteration, Keep variable values bật. Job hết hạn chuyển đơn chờ quá hạn thành CANCELLED với lịch sử
-HOLD_EXPIRED và nhả giữ chỗ cùng transaction từng dòng (BR-103/304). Một dòng lỗi không chặn các dòng
-khác; lần dọn sau thử lại dòng đó. Đơn local còn PENDING_PAYMENT nhưng hold đã nhả cũng được job xử lý.
+HOLD_EXPIRED, ghi khoản phải hoàn nếu đã nhận tiền và nhả giữ chỗ cùng transaction từng dòng (BR-103/304/239).
+Một dòng lỗi được thử lại ở lượt dọn sau. Các dòng khác vẫn tiếp tục. Đơn local còn PENDING_PAYMENT nhưng
+hold đã nhả cũng được job xử lý.
 API đọc không tự chạy job; sau khi khởi động, đợi một nhịp dọn cấu hình trước khi kiểm trạng thái.
 
 - A: CUSTOMER A đã có đơn PENDING_PAYMENT; tự đi hết danh sách để tìm đơn, rồi lưu snapshot.
