@@ -29,15 +29,16 @@ class ReceiptCommandService implements RecordReceiptUseCase {
     private final BranchDirectory branches;
     private final WriteReceiptIdempotencyPort keys;
     private final WriteReceiptPort writes;
+    private final WriteBookingLedgerPort ledger;
     private final ReadReceiptPort reads;
     private final GenerateLedgerCodePort codes;
     private final AuditDirectory audit;
     private final Clock clock;
 
     ReceiptCommandService(CallerDirectory callers, BranchDirectory branches, WriteReceiptIdempotencyPort keys,
-            WriteReceiptPort writes, ReadReceiptPort reads, GenerateLedgerCodePort codes, AuditDirectory audit, Clock clock) {
+            WriteReceiptPort writes, WriteBookingLedgerPort ledger, ReadReceiptPort reads, GenerateLedgerCodePort codes, AuditDirectory audit, Clock clock) {
         this.callers = callers; this.branches = branches; this.keys = keys; this.writes = writes;
-        this.reads = reads; this.codes = codes; this.audit = audit; this.clock = clock;
+        this.ledger = ledger; this.reads = reads; this.codes = codes; this.audit = audit; this.clock = clock;
     }
 
     @Override
@@ -46,6 +47,7 @@ class ReceiptCommandService implements RecordReceiptUseCase {
         var caller = callers.current();
         var input = command.input();
         var role = authorize(caller, input);
+        ledger.lock(input.bookingCode());
         var at = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var proposed = ReceiptIdempotency.create(caller.accountCode(), command.idempotencyKey(), input, codes.next(at), at);
         var claim = keys.claim(proposed);
