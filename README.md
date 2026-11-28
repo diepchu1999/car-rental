@@ -124,8 +124,12 @@ vẫn đọc/huỷ được; không tự điền tài khoản hiện tại vào 
 Khách báo đã chuyển bằng `POST /api/v1/client/bookings/{code}/deposit-declarations` khi đơn còn chờ,
 còn hạn và đã đăng ký ngân hàng. Cọc chuyển `DECLARED`, hạn mới bằng `depositDeclaredAt` cộng thời lượng
 đã đóng băng; chỉ một lần, chưa phải xác nhận đã nhận tiền. GET đơn trả hạn mới; phát lại yêu cầu tạo đơn
-vẫn trả hạn ban đầu. Collection [payment](postman/task-10-payment.postman_collection.json) có các folder
-chạy bằng Runner theo vai; ngân hàng giả chỉ được đăng ký nếu khách thử chưa có ngân hàng.
+vẫn trả hạn ban đầu.
+
+Kế toán ghi khoản thực nhận bằng `POST /api/v1/admin/bookings/{code}/receipts` với `Idempotency-Key`.
+Đủ cọc trong hạn chuyển cả đơn và khoá lịch sang `CONFIRMED`. Tiền thừa hoặc tiền nhận sau huỷ
+được ghi thành khoản phải hoàn. Xem [API thanh toán](car-rental-docs/vi/api/payment.md) và collection
+[payment](postman/task-10-payment.postman_collection.json) để chạy thử theo vai trên dữ liệu local.
 
 **Bảng hạng GPLX (BR-128):** khai báo tại `car-rental.identity.license-classes` trong
 `car-rental-api/src/main/resources/application.yml`: `cutover-date` hiện là `2025-01-01`,

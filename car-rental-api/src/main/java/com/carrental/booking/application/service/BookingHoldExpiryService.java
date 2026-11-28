@@ -6,9 +6,11 @@ import com.carrental.booking.application.command.ExpireBookingHoldCommand;
 import com.carrental.booking.application.port.in.ExpireBookingHoldUseCase;
 import com.carrental.booking.application.port.out.ReadBookingPort;
 import com.carrental.booking.application.port.out.WriteBookingPort;
+import com.carrental.booking.domain.Booking;
 import com.carrental.booking.domain.BookingStatus;
 import com.carrental.payment.api.RefundDueDirectory;
 import com.carrental.shared.validation.Validations;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,14 +49,20 @@ class BookingHoldExpiryService implements ExpireBookingHoldUseCase {
         if (!original.reservationCode().equals(command.reservationCode())) {
             throw new IllegalStateException("Booking and expiry candidate reference different reservations.");
         }
+        return expirePendingInTransaction(original, command.expiredAt());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean expirePendingInTransaction(Booking original, Instant at) {
         if (original.status() != BookingStatus.PENDING_PAYMENT) return false;
-        var expired = original.expire(command.expiredAt());
+        var expired = original.expire(at);
         if (expired.isEmpty()) return false;
         var cancelled = expired.orElseThrow();
         if (!writes.cancelExpiredPending(cancelled)) return false;
         refunds.refundCancellation(cancelled.code(), cancelled.customerAccountCode(), cancelled.branchCode(),
                 "HOLD_EXPIRY", cancelled.statusChangedAt());
-        var result = availability.expireHold(original.reservationCode(), command.expiredAt());
+        var result = availability.expireHold(original.reservationCode(), at);
         if (result == HoldExpiryResult.NOT_ELIGIBLE) {
             throw new IllegalStateException("Expired booking reservation cannot be released.");
         }

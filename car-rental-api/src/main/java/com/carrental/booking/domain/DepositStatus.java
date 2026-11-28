@@ -1,4 +1,4 @@
 package com.carrental.booking.domain;
 
-/** Trạng thái khai báo cọc (BR-238); DECLARED chưa phải kế toán xác nhận đã nhận tiền. */
-public enum DepositStatus { PENDING, DECLARED }
+/** Trạng thái cọc theo BR-238/239. */
+public enum DepositStatus { PENDING, DECLARED, PAID }

@@ -112,6 +112,9 @@ public interface AvailabilityDirectory {
      */
     void confirm(String reservationCode);
 
+    /** BR-104/239: dùng mốc khoản thu do máy chủ ghi khi đang giữ khoá đơn, cùng transaction với đơn. */
+    void confirm(String reservationCode, Instant recordedAt);
+
     /**
      * Chuyển HELD hoặc CONFIRMED sang RELEASED theo BR-103, BR-304.
      *

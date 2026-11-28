@@ -28,6 +28,7 @@ class BookingReadAdapter implements ReadBookingPort {
     private final String lines;
     private final String search;
     private final String forExpiry;
+    private final String forReceipt;
     private final String expiredPending;
 
     /** Tải SQL một lần khi lắp bean. */
@@ -38,6 +39,7 @@ class BookingReadAdapter implements ReadBookingPort {
         lines = loader.load(BookingSqlPaths.FIND_LINES);
         search = loader.load(BookingSqlPaths.SEARCH_OWNED);
         forExpiry = loader.load(BookingSqlPaths.FIND_FOR_EXPIRY);
+        forReceipt = loader.load("sql/booking/lock_booking_for_receipt.sql");
         expiredPending = loader.load(BookingSqlPaths.FIND_EXPIRED_PENDING);
     }
 
@@ -45,6 +47,13 @@ class BookingReadAdapter implements ReadBookingPort {
     @Override
     public Optional<Booking> loadForExpiry(String code) {
         return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(forExpiry, Map.of("code", code), BookingRowMappers.HEADER))
+                .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE))));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Booking> loadForReceipt(String code) {
+        return SensitiveSql.execute(() -> DataAccessUtils.optionalResult(jdbc.query(forReceipt, Map.of("code", code), BookingRowMappers.HEADER))
                 .map(header -> header.booking(jdbc.query(lines, Map.of("bookingId", header.id()), BookingRowMappers.LINE))));
     }
 

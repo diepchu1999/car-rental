@@ -126,6 +126,11 @@ class AvailabilityDirectoryAdapter implements AvailabilityDirectory {
         confirmations.confirm(ConfirmReservationCommand.from(reservationCode));
     }
 
+    @Override
+    public void confirm(String reservationCode, Instant recordedAt) {
+        confirmations.confirm(new ConfirmReservationCommand(reservationCode, java.util.Objects.requireNonNull(recordedAt)));
+    }
+
     /** Chuyển mã reservation sang use case nhả chỗ, không tự sửa trạng thái. */
     @Override
     public void release(String reservationCode) {

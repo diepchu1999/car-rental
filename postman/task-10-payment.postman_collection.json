@@ -4092,6 +4092,2172 @@
           }
         }
       ]
+    },
+    {
+      "name": "Part 4.3 - Record deposits and settle booking (BR-239)",
+      "description": "Chạy A → G theo vai, chọn Car Rental - Local, 1 iteration, bật Keep variable values.",
+      "item": [
+        {
+          "name": "A - ADMIN creates receipt fixture",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check ADMIN identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-120/801: xác nhận tài khoản và vai trước khi chạy các request kế thừa cùng token. Fixture local để thử hướng dẫn cọc BR-240."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');",
+                      "const guid = pm.variables.replaceIn('{{$guid}}'); pm.collectionVariables.set('t10rRun', guid);",
+                      "for(const k of ['t10rBooking','t10rOwner','t10rRemaining','t10rCancelled'])pm.collectionVariables.unset(k);",
+                      "const vn = new Date(Date.now()+7*3600000); vn.setUTCDate(vn.getUTCDate()+2); vn.setUTCHours(10,0,0,0); const start = new Date(vn.getTime()-7*3600000);",
+                      "pm.collectionVariables.set('t10rStart', start.toISOString()); pm.collectionVariables.set('t10rEnd', new Date(start.getTime()+86400000).toISOString());",
+                      "const expiry = new Date(start); expiry.setUTCFullYear(expiry.getUTCFullYear()+3); pm.collectionVariables.set('t10rDocumentExpiry',expiry.toISOString().slice(0,10));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id') || '').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control') || '').to.include('no-store'));",
+                      "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status; inspect the response before continuing.'); }",
+                      "const b = pm.response.json();",
+                      "pm.test('Response envelope', () => pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope', () => { pm.expect(b.success).to.equal(true); pm.expect(b.error).to.equal(null); });",
+                      "const correct = b.data && /^TK-[A-Z0-9]{6}$/.test(b.data.code || '') && b.data.roles.includes('ADMIN');",
+                      "pm.test('Expected identity and role', () => pm.expect(Boolean(correct)).to.equal(true));",
+                      "if (!correct) { pm.execution.setNextRequest(null); throw new Error('Select the expected account token and restart this folder.'); }",
+                      "pm.variables.set('t10rIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Create branch",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/branches",
+                "description": "BR-807/808: chi nhánh fixture không cần gán quản lý. Fixture local để thử hướng dẫn cọc BR-240.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"latitude\": 10.76,\n  \"longitude\": 106.66,\n  \"name\": \"T10-Booking-{{t10rRun}}\",\n  \"address\": \"Local test address\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from its account check with the same token.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id') || '').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control') || '').to.include('no-store'));",
+                      "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status; inspect the response before continuing.'); }",
+                      "const b = pm.response.json();",
+                      "pm.test('Response envelope', () => pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope', () => { pm.expect(b.success).to.equal(true); pm.expect(b.error).to.equal(null); });",
+                      "pm.test('Branch business code', () => pm.expect(b.data.code).to.match(/^CN-[A-Z0-9]{6}$/)); pm.collectionVariables.set('t10rBranch',b.data.code);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Create vehicle 1",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/vehicles",
+                "description": "BR-001/005/018: tạo xe công ty, đủ giá và giấy tờ fixture. Fixture local để thử hướng dẫn cọc BR-240.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plateNumber\": \"T10-B1-{{t10rRun}}\",\n  \"branchCode\": \"{{t10rBranch}}\",\n  \"fuelType\": \"PETROL\",\n  \"seats\": 5,\n  \"transmission\": \"AUTOMATIC\",\n  \"make\": \"Toyota\",\n  \"model\": \"T10-Booking-{{t10rRun}}\",\n  \"dailyRate\": 1000000,\n  \"inspectionExpiresOn\": \"{{t10rDocumentExpiry}}\",\n  \"liabilityInsuranceExpiresOn\": \"{{t10rDocumentExpiry}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from its account check with the same token.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id') || '').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control') || '').to.include('no-store'));",
+                      "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status; inspect the response before continuing.'); }",
+                      "const b = pm.response.json();",
+                      "pm.test('Response envelope', () => pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope', () => { pm.expect(b.success).to.equal(true); pm.expect(b.error).to.equal(null); });",
+                      "pm.test('Draft vehicle', () => { pm.expect(b.data.code).to.match(/^XE-[A-Z0-9]{6}$/); pm.expect(b.data.status).to.equal('DRAFT'); }); pm.collectionVariables.set('t10rVehicle1',b.data.code);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - submit-for-approval vehicle 1",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/vehicles/{{t10rVehicle1}}/submit-for-approval",
+                "description": "BR-005: đi đúng vòng đời xe trước khi báo giá. Fixture local để thử hướng dẫn cọc BR-240."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from its account check with the same token.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id') || '').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control') || '').to.include('no-store'));",
+                      "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status; inspect the response before continuing.'); }",
+                      "const b = pm.response.json();",
+                      "pm.test('Response envelope', () => pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope', () => { pm.expect(b.success).to.equal(true); pm.expect(b.error).to.equal(null); });",
+                      "pm.test('Vehicle status', () => pm.expect(b.data.status).to.equal('PENDING_APPROVAL'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "05 - approve vehicle 1",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/vehicles/{{t10rVehicle1}}/approve",
+                "description": "BR-005: đi đúng vòng đời xe trước khi báo giá. Fixture local để thử hướng dẫn cọc BR-240."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from its account check with the same token.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id') || '').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control') || '').to.include('no-store'));",
+                      "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status; inspect the response before continuing.'); }",
+                      "const b = pm.response.json();",
+                      "pm.test('Response envelope', () => pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope', () => { pm.expect(b.success).to.equal(true); pm.expect(b.error).to.equal(null); });",
+                      "pm.test('Vehicle status', () => pm.expect(b.data.status).to.equal('ACTIVE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "description": "BR-239: tạo chi nhánh và xe thử mới."
+        },
+        {
+          "name": "B - CUSTOMER creates a pending booking",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "customer-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 customer-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "description": "BR-239: khách đã xác minh giấy tờ, chưa có đơn chờ. C xử lý đúng đơn vừa tạo.",
+          "item": [
+            {
+              "name": "01 - Check eligible CUSTOMER identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/accounts/me",
+                "description": "BR-240, security §2: chọn chủ đơn từ token."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "const ok=b.success===true&&b.data&&b.data.roles.includes('CUSTOMER')&&Boolean(b.data.termsVersion);pm.test('Consented CUSTOMER',()=>pm.expect(Boolean(ok)).to.equal(true));if(!ok){pm.execution.setNextRequest(null);throw new Error('Select a consented CUSTOMER token.');}",
+                      "for(const k of ['t10rVehicle1','t10rStart','t10rEnd'])if(!pm.collectionVariables.get(k)){pm.execution.setNextRequest(null);throw new Error('Run folder A first: missing '+k);}",
+                      "pm.collectionVariables.set('t10rOwner',b.data.code);pm.collectionVariables.set('t10rKey',pm.variables.replaceIn('{{$guid}}'));pm.variables.set('t10rIdentityChecked',true);pm.variables.unset('t10rPendingCursor');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Check no pending booking",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/bookings?limit=100",
+                "description": "BR-131: kiểm điều kiện fixture, không tự huỷ đơn đang có."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from request 01 with the same token.'); }",
+                      "pm.request.url.query.remove('cursor');const cursor=pm.variables.get('t10rPendingCursor');if(cursor)pm.request.url.query.upsert({key:'cursor',value:cursor});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Booking page',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.data).to.have.all.keys('items','nextCursor','hasMore');});",
+                      "const pending=b.data.items.find(x=>x.status==='PENDING_PAYMENT');pm.test('No existing pending booking',()=>pm.expect(pending).to.equal(undefined));if(pending){pm.execution.setNextRequest(null);throw new Error('Customer already has pending booking '+pending.code+'. Finish/cancel it intentionally before rerunning B.');}",
+                      "if(b.data.hasMore){if(!b.data.nextCursor){pm.execution.setNextRequest(null);throw new Error('Missing next cursor.');}pm.variables.set('t10rPendingCursor',b.data.nextCursor);pm.execution.setNextRequest(pm.info.requestId);}else{pm.variables.unset('t10rPendingCursor');}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Create owned quote",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/quotes",
+                "description": "BR-122: báo giá của chủ hiện tại cho xe fixture.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"vehicleCode\": \"{{t10rVehicle1}}\",\n  \"startAt\": \"{{t10rStart}}\",\n  \"endAt\": \"{{t10rEnd}}\",\n  \"rentalType\": \"DAILY\",\n  \"driveMode\": \"SELF_DRIVE\",\n  \"pickupMethod\": \"BRANCH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from request 01 with the same token.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Owned quote',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.data.code).to.match(/^BG-[0-9]{4}-[A-Z0-9]{6}$/);pm.expect(b.data.vehicleCode).to.equal(pm.collectionVariables.get('t10rVehicle1'));});pm.collectionVariables.set('t10rQuote',b.data.code);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Create booking with transfer instructions",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rKey}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/bookings",
+                "description": "BR-240: tài khoản công ty, đúng cọc, nội dung mã đơn; không nhận tài khoản giả từ request.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"quoteCode\":\"{{t10rQuote}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from request 01 with the same token.'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Transfer instructions match frozen deposit',()=>{const t=b.data.depositTransfer;pm.expect(t).to.have.all.keys('bankCode','accountNumber','accountHolder','amount','content');for(const k of ['bankCode','accountNumber','accountHolder'])pm.expect(t[k]).to.be.a('string').and.not.empty;pm.expect(t.amount).to.equal(b.data.deposit);pm.expect(t.content).to.equal(b.data.code);});",
+                      "pm.test('Pending payment only',()=>pm.expect(b.data.status).to.equal('PENDING_PAYMENT'));pm.collectionVariables.set('t10rBooking',b.data.code);",
+                      "pm.test('No declaration at creation',()=>{pm.expect(b.data.depositStatus).to.equal('PENDING');pm.expect(b.data.depositDeclaredAt).to.equal(null);});",
+                      "if(!Number.isSafeInteger(b.data.deposit)||b.data.deposit<=1){pm.execution.setNextRequest(null);throw new Error('Fixture requires a deposit greater than 1 VND.');}",
+                      "pm.collectionVariables.set('t10rRemaining',b.data.deposit-1);",
+                      "for(const k of [\"t10rPartialKey\", \"t10rPartialRef\", \"t10rRestKey\", \"t10rRestRef\", \"t10rExtraKey\", \"t10rExtraRef\", \"t10rDuplicateKey\"])pm.collectionVariables.set(k,pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "C - ACCOUNTANT records receipts and replays",
+          "description": "BR-213/239: thu thiếu, đủ, thừa, phát lại, kiểm hai lỗi xung đột.",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check ACCOUNTANT identity",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-213/239: kiểm đúng danh tính trước khi tiếp tục.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');",
+                      "for(const k of [\"t10rBooking\", \"t10rRemaining\", \"t10rPartialKey\", \"t10rPartialRef\", \"t10rRestKey\", \"t10rRestRef\", \"t10rExtraKey\", \"t10rExtraRef\", \"t10rDuplicateKey\"])if(!pm.collectionVariables.get(k)){pm.execution.setNextRequest(null);throw new Error('Run the preceding folder: missing '+k);}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('ACCOUNTANT');",
+                      "pm.test('Expected identity and role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected token and restart this folder.');}",
+                      "pm.variables.set('t10rIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Record partial deposit",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rPartialKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"bankTransactionReference\": \"{{t10rPartialRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Immutable receipt',()=>{pm.expect(b.data).to.have.all.keys('code','bookingCode','amount','recordedAt');pm.expect(b.data.code).to.match(/^TT-[0-9]{4}-[A-Z0-9]{8}$/);pm.expect(b.data.bookingCode).to.equal(pm.collectionVariables.get('t10rBooking'));pm.expect(b.data.amount).to.equal(Number(pm.variables.replaceIn('1')));});",
+                      "pm.variables.set('t10rFirstReceipt',JSON.stringify(b.data));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Complete exact deposit",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rRestKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": {{t10rRemaining}},\n  \"bankTransactionReference\": \"{{t10rRestRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Immutable receipt',()=>{pm.expect(b.data).to.have.all.keys('code','bookingCode','amount','recordedAt');pm.expect(b.data.code).to.match(/^TT-[0-9]{4}-[A-Z0-9]{8}$/);pm.expect(b.data.bookingCode).to.equal(pm.collectionVariables.get('t10rBooking'));pm.expect(b.data.amount).to.equal(Number(pm.variables.replaceIn('{{t10rRemaining}}')));});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Record overpayment",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rExtraKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 50,\n  \"bankTransactionReference\": \"{{t10rExtraRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Immutable receipt',()=>{pm.expect(b.data).to.have.all.keys('code','bookingCode','amount','recordedAt');pm.expect(b.data.code).to.match(/^TT-[0-9]{4}-[A-Z0-9]{8}$/);pm.expect(b.data.bookingCode).to.equal(pm.collectionVariables.get('t10rBooking'));pm.expect(b.data.amount).to.equal(Number(pm.variables.replaceIn('50')));});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "05 - Replay partial receipt",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rPartialKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"bankTransactionReference\": \"{{t10rPartialRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Immutable receipt',()=>{pm.expect(b.data).to.have.all.keys('code','bookingCode','amount','recordedAt');pm.expect(b.data.code).to.match(/^TT-[0-9]{4}-[A-Z0-9]{8}$/);pm.expect(b.data.bookingCode).to.equal(pm.collectionVariables.get('t10rBooking'));pm.expect(b.data.amount).to.equal(Number(pm.variables.replaceIn('1')));});",
+                      "pm.test('Replay returns first result',()=>pm.expect(b.data).to.deep.equal(JSON.parse(pm.variables.get('t10rFirstReceipt'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 - Reject reused key with different amount",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rPartialKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 2,\n  \"bankTransactionReference\": \"{{t10rPartialRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==409){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Expected rejection',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('IDEMPOTENCY_KEY_REUSED');});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "07 - Reject duplicate bank transaction",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rDuplicateKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 50,\n  \"bankTransactionReference\": \"{{t10rExtraRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==409){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Expected rejection',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('PAYMENT_TRANSACTION_ALREADY_RECORDED');});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "D - CUSTOMER reads confirmation and cancels a second booking",
+          "description": "BR-239: dùng đúng CUSTOMER ở B.",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "customer-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 customer-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check CUSTOMER identity",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/client/accounts/me",
+                "description": "BR-213/239: kiểm đúng danh tính trước khi tiếp tục.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');",
+                      "for(const k of [\"t10rBooking\", \"t10rOwner\", \"t10rStart\", \"t10rEnd\"])if(!pm.collectionVariables.get(k)){pm.execution.setNextRequest(null);throw new Error('Run the preceding folder: missing '+k);}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('CUSTOMER')&&b.data.code===pm.collectionVariables.get('t10rOwner');",
+                      "pm.test('Expected identity and role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected token and restart this folder.');}",
+                      "pm.variables.set('t10rIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Read confirmed booking and PAID deposit",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/client/bookings/{{t10rBooking}}",
+                "description": "BR-104/239: khách thấy đơn CONFIRMED và cọc PAID.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Booking confirmed and deposit paid',()=>{pm.expect(b.data.status).to.equal('CONFIRMED');pm.expect(b.data.depositStatus).to.equal('PAID');});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Quote a later period",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/client/quotes",
+                "description": "BR-102/239: tạo báo giá khác lịch đã xác nhận.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"vehicleCode\": \"{{t10rVehicle1}}\",\n  \"startAt\": \"{{t10rLaterStart}}\",\n  \"endAt\": \"{{t10rLaterEnd}}\",\n  \"rentalType\": \"DAILY\",\n  \"driveMode\": \"SELF_DRIVE\",\n  \"pickupMethod\": \"BRANCH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('t10rIdentityChecked')) { pm.execution.setNextRequest(null); throw new Error('Run this folder from request 01 with the same token.'); }",
+                      "for(const [from,to] of [['t10rStart','t10rLaterStart'],['t10rEnd','t10rLaterEnd']])pm.variables.set(to,new Date(Date.parse(pm.collectionVariables.get(from))+3*86400000).toISOString());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Owned quote',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.data.code).to.match(/^BG-[0-9]{4}-[A-Z0-9]{6}$/);pm.expect(b.data.vehicleCode).to.equal(pm.collectionVariables.get('t10rVehicle1'));});pm.collectionVariables.set('t10rQuote',b.data.code);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Create cancellation fixture",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/client/bookings",
+                "description": "BR-102/239: tạo đơn chờ để thử thu sau huỷ.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rLaterKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"quoteCode\":\"{{t10rQuote}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}",
+                      "for(const k of [\"t10rLaterKey\"])pm.variables.set(k,pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Pending booking',()=>pm.expect(b.data.status).to.equal('PENDING_PAYMENT'));pm.collectionVariables.set('t10rCancelled',b.data.code);",
+                      "for(const k of ['t10rLateKey','t10rLateRef'])pm.collectionVariables.set(k,pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "05 - Cancel the second booking",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/client/bookings/{{t10rCancelled}}/cancel",
+                "description": "BR-301/304: huỷ đơn thử vừa tạo.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Booking cancelled',()=>pm.expect(b.data.status).to.equal('CANCELLED'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "E - ACCOUNTANT records a late receipt",
+          "description": "BR-239: ghi tiền vào đơn đã huỷ ở D.",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check ACCOUNTANT identity",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-213/239: kiểm đúng danh tính trước khi tiếp tục.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');",
+                      "for(const k of [\"t10rCancelled\", \"t10rLateKey\", \"t10rLateRef\"])if(!pm.collectionVariables.get(k)){pm.execution.setNextRequest(null);throw new Error('Run the preceding folder: missing '+k);}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('ACCOUNTANT');",
+                      "pm.test('Expected identity and role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected token and restart this folder.');}",
+                      "pm.variables.set('t10rIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Record receipt after cancellation",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rCancelled}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rLateKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 75,\n  \"bankTransactionReference\": \"{{t10rLateRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Immutable receipt',()=>{pm.expect(b.data).to.have.all.keys('code','bookingCode','amount','recordedAt');pm.expect(b.data.code).to.match(/^TT-[0-9]{4}-[A-Z0-9]{8}$/);pm.expect(b.data.bookingCode).to.equal(pm.collectionVariables.get('t10rCancelled'));pm.expect(b.data.amount).to.equal(Number(pm.variables.replaceIn('75')));});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "F - CUSTOMER reads cancelled booking",
+          "description": "BR-239: dùng đúng CUSTOMER ở B.",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "customer-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 customer-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check CUSTOMER identity",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/client/accounts/me",
+                "description": "BR-213/239: kiểm đúng danh tính trước khi tiếp tục.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');",
+                      "for(const k of [\"t10rOwner\", \"t10rCancelled\"])if(!pm.collectionVariables.get(k)){pm.execution.setNextRequest(null);throw new Error('Run the preceding folder: missing '+k);}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('CUSTOMER')&&b.data.code===pm.collectionVariables.get('t10rOwner');",
+                      "pm.test('Expected identity and role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected token and restart this folder.');}",
+                      "pm.variables.set('t10rIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Read still cancelled",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/client/bookings/{{t10rCancelled}}",
+                "description": "BR-239: khoản thu sau huỷ không khôi phục đơn.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Still cancelled',()=>pm.expect(b.data.status).to.equal('CANCELLED'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "G - BRANCH_STAFF is denied",
+          "description": "BR-213: nhân viên không được ghi cọc.",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check BRANCH_STAFF identity",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-213/239: kiểm đúng danh tính trước khi tiếp tục.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10rIdentityChecked');",
+                      "for(const k of [\"t10rBooking\"])if(!pm.collectionVariables.get(k)){pm.execution.setNextRequest(null);throw new Error('Run the preceding folder: missing '+k);}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('BRANCH_STAFF');",
+                      "pm.test('Expected identity and role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected token and restart this folder.');}",
+                      "for(const k of [\"t10rStaffKey\", \"t10rStaffRef\"])pm.variables.set(k,pm.variables.replaceIn('{{$guid}}'));",
+                      "pm.variables.set('t10rIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Reject staff recording",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/admin/bookings/{{t10rBooking}}/receipts",
+                "description": "BR-213/239: kiểm khoản thu và chống ghi trùng.",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10rStaffKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 75,\n  \"bankTransactionReference\": \"{{t10rStaffRef}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10rIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==403){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Expected rejection',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('ACCESS_DENIED');});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

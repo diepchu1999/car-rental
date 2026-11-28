@@ -56,6 +56,8 @@ public class HttpIdentityTestConfiguration {
         private final String anotherCustomerSubject = UUID.randomUUID().toString();
         private final String verifierSubject = UUID.randomUUID().toString();
         private final String staffSubject = UUID.randomUUID().toString();
+        private final String accountantSubject = UUID.randomUUID().toString();
+        private final String managerSubject = UUID.randomUUID().toString();
 
         /** Lắng nghe đúng loopback và cổng ngẫu nhiên; không mở server fixture ra mạng LAN. */
         private TestJwtIssuer() throws Exception {
@@ -112,6 +114,14 @@ public class HttpIdentityTestConfiguration {
         /** BR-130: nhân viên chi nhánh qua được namespace admin nhưng không được xem giấy tờ khách. */
         public String branchStaffToken(Clock clock) {
             return token(clock, staffSubject, "+84910000009", "BRANCH_STAFF", "admin-web");
+        }
+
+        public String accountantToken(Clock clock) {
+            return token(clock, accountantSubject, "+84910000010", "ACCOUNTANT", "admin-web");
+        }
+
+        public String branchManagerToken(Clock clock) {
+            return token(clock, managerSubject, "+84910000011", "BRANCH_MANAGER", "admin-web");
         }
 
         /** BR-130/809: danh tính mới có vai khách và quyền xác minh, dùng JWT thật để thử tự xác minh. */

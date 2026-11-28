@@ -10,6 +10,9 @@ import java.util.Optional;
 
 /** Đọc snapshot trong schema booking; kiểm chủ ở use case và giới hạn thêm ngay tại SQL. */
 public interface ReadBookingPort {
+    /** Khoá đơn trong giao dịch ghi khoản thu; use case chịu trách nhiệm giới hạn theo vai và chi nhánh. */
+    Optional<Booking> loadForReceipt(String code);
+
     /** Chỉ cho job nội bộ BR-103, không dùng thay truy vấn đúng chủ của HTTP. */
     Optional<Booking> loadForExpiry(String code);
 

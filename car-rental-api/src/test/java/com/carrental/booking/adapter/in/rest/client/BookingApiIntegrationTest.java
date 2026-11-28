@@ -429,6 +429,111 @@ class BookingApiIntegrationTest {
         return jdbc.queryForMap(sql.load("sql/booking/read_cancellation_state_for_use_case_test.sql"), Map.of("code", code));
     }
 
+    @Test
+    void accountantRecordsPartialThenExcessAndReplayPreservesFirstResult() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var quote = quote(owner, vehicle(5), "DAILY");
+        String bookingKey = UUID.randomUUID().toString();
+        var created = bookingSuccess(create(owner, quote, bookingKey), 201);
+        String code = created.path("code").asString();
+        long deposit = created.path("deposit").longValue();
+        String accountant = tokens.accountantToken(clock);
+        String key = UUID.randomUUID().toString();
+        var partial = Map.of("amount", 30, "bankTransactionReference", UUID.randomUUID().toString());
+        var first = success(send("POST", receiptPath(code), partial, accountant, key), 201);
+        assertEquals(Set.of("code", "bookingCode", "amount", "recordedAt"), Set.copyOf(first.propertyNames()));
+        assertEquals(code, first.path("bookingCode").asString());
+        assertEquals(30, first.path("amount").longValue());
+        assertTrue(first.path("code").asString().matches("TT-[0-9]{4}-[A-Z0-9]{8}"));
+        assertReceiptState(code, "PENDING_PAYMENT", "HELD", 1, 0, 0);
+
+        var excess = Map.of("amount", deposit, "bankTransactionReference", UUID.randomUUID().toString());
+        success(send("POST", receiptPath(code), excess, accountant, UUID.randomUUID().toString()), 201);
+        assertReceiptState(code, "CONFIRMED", "CONFIRMED", 2, 1, 30);
+        var view = bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200);
+        assertEquals("CONFIRMED", view.path("status").asString());
+        assertEquals("PAID", view.path("depositStatus").asString());
+        assertEquals(created, bookingSuccess(create(owner, quote, bookingKey), 201));
+        assertEquals(first, success(send("POST", receiptPath(code), partial, accountant, key), 201));
+        error(send("POST", receiptPath(code), excess, accountant, key), 409, "IDEMPOTENCY_KEY_REUSED");
+        error(send("POST", receiptPath(code), excess, tokens.adminToken(clock), UUID.randomUUID().toString()),
+                409, "PAYMENT_TRANSACTION_ALREADY_RECORDED");
+        assertReceiptState(code, "CONFIRMED", "CONFIRMED", 2, 1, 30);
+    }
+
+    @Test
+    void cancelAfterPartialAndReceiveLateWithoutResurrectingBooking() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString();
+        String accountant = tokens.accountantToken(clock);
+        success(send("POST", receiptPath(code), receiptBody(25), accountant, UUID.randomUUID().toString()), 201);
+        bookingSuccess(send("POST", PATH + "/" + code + "/cancel", null, owner.token(), null), 200);
+        assertReceiptState(code, "CANCELLED", "RELEASED", 1, 0, 25);
+        var body = receiptBody(created.path("deposit").longValue());
+        var key = UUID.randomUUID().toString();
+        var first = success(send("POST", receiptPath(code), body, accountant, key), 201);
+        assertEquals(first, success(send("POST", receiptPath(code), body, accountant, key), 201));
+        assertReceiptState(code, "CANCELLED", "RELEASED", 2, 0, 25 + created.path("deposit").longValue());
+    }
+
+    @Test
+    void onlyAuthorizedPaymentActorsMayRecordAndManagerNeedsOwnBranchAndReason() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString();
+        String path = receiptPath(code);
+        var body = receiptBody(created.path("deposit").longValue());
+        var key = UUID.randomUUID().toString();
+        String accountant = tokens.accountantToken(clock);
+        error(send("POST", path, body, null, key), 401, "UNAUTHENTICATED");
+        error(send("POST", path, body, owner.token(), key), 403, "ACCESS_DENIED");
+        error(send("POST", path, body, tokens.branchStaffToken(clock), key), 403, "ACCESS_DENIED");
+        error(send("POST", path, body, accountant, null), 400, "INVALID_REQUEST");
+        error(send("POST", path, receiptBody(0), accountant, key), 400, "INVALID_REQUEST");
+        String manager = tokens.branchManagerToken(clock);
+        String managerCode = success(send("GET", "/api/v1/admin/accounts/me", null, manager, null), 200)
+                .path("code").asString();
+        error(send("POST", path, body, manager, key), 403, "ACCESS_DENIED");
+        var branch = created.path("branchCode").asString();
+        jdbc.update("""
+                INSERT INTO identity.staff_branch_assignment(account_id, branch_id, staff_role, assigned_at)
+                SELECT a.id, b.id, 'BRANCH_MANAGER', now()
+                FROM identity.account a CROSS JOIN branch.branch b
+                WHERE a.code = :manager AND b.code = :branch
+                """, Map.of("manager", managerCode, "branch", branch));
+        error(send("POST", path, body, manager, key), 422, "PAYMENT_OVERRIDE_REASON_REQUIRED");
+        var other = customer(true, "B", "2025-01-01");
+        var otherBooking = bookingSuccess(create(other, quote(other, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        body.put("overrideReason", "Local bank reconciliation");
+        error(send("POST", receiptPath(otherBooking.path("code").asString()), body, manager, key), 403, "ACCESS_DENIED");
+        assertReceiptState(code, "PENDING_PAYMENT", "HELD", 0, 0, 0);
+        success(send("POST", path, body, manager, key), 201);
+        assertReceiptState(code, "CONFIRMED", "CONFIRMED", 1, 1, 0);
+        assertEquals("ACCOUNTANT", jdbc.queryForObject("""
+                SELECT acting_for_role FROM audit.audit_event WHERE booking_code = :code
+                """, Map.of("code", code), String.class));
+    }
+
+    private static String receiptPath(String code) {
+        return "/api/v1/admin/bookings/" + code + "/receipts";
+    }
+
+    private static Map<String, Object> receiptBody(long amount) {
+        return new LinkedHashMap<>(Map.of("amount", amount, "bankTransactionReference", UUID.randomUUID().toString()));
+    }
+
+    private void assertReceiptState(String code, String bookingStatus, String reservationStatus, long receipts,
+            long confirmations, long amountDue) {
+        var state = jdbc.queryForMap(sql.load("sql/booking/read_receipt_state_for_test.sql"), Map.of("code", code));
+        assertEquals(bookingStatus, state.get("booking_status"));
+        assertEquals(reservationStatus, state.get("reservation_status"));
+        assertEquals(receipts, state.get("receipts"));
+        assertEquals(receipts, state.get("audits"));
+        assertEquals(confirmations, state.get("confirmations"));
+        assertEquals(BigDecimal.valueOf(amountDue), state.get("amount_due"));
+    }
+
     /** Khoá danh sách trường công khai; mọi item phải là tóm tắt không chứa ID số. */
     private JsonNode pageSuccess(HttpResponse<String> response) {
         var page = success(response, 200);

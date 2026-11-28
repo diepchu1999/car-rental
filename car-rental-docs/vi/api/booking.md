@@ -153,7 +153,9 @@ B giữ nguyên ngân hàng đã có; request 06–07 chỉ chạy khi khách ch
 
 ## Đọc đơn
 
-GET trả cùng cấu trúc response với trạng thái đơn, dấu khai báo cọc và hạn giữ chỗ **hiện đang lưu**.
+GET trả cùng cấu trúc response với trạng thái đơn, trạng thái cọc và hạn giữ chỗ **hiện đang lưu**.
+Đơn chuyển `CONFIRMED` cùng khoá lịch khi nhận đủ cọc trong hạn, lúc đó `depositStatus` là `PAID`
+(BR-104, BR-239). Xem [API ghi khoản đã nhận](payment.md).
 Không tự huỷ theo đồng hồ, gia hạn hold, gọi lại pricing hoặc kiểm lại giấy tờ. Đơn hết hạn giữ chỗ vẫn đọc được.
 Kiểm chủ trong SQL trước khi đọc dòng giá. Mã có nội dung được tra nguyên văn, không đổi hoa thường/cắt khoảng trắng.
 

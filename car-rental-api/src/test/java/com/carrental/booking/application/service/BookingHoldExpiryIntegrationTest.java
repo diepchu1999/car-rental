@@ -6,8 +6,10 @@ import com.carrental.availability.api.HoldExpiryResult;
 import com.carrental.availability.api.Period;
 import com.carrental.booking.application.command.CancelBookingCommand;
 import com.carrental.booking.application.command.ExpireBookingHoldCommand;
+import com.carrental.booking.application.command.RecordBookingReceiptCommand;
 import com.carrental.booking.application.port.in.CancelBookingUseCase;
 import com.carrental.booking.application.port.in.ExpireBookingHoldUseCase;
+import com.carrental.booking.application.port.in.RecordBookingReceiptUseCase;
 import com.carrental.booking.application.port.in.SweepExpiredBookingHoldsUseCase;
 import com.carrental.booking.application.port.out.ReadBookingPort;
 import com.carrental.booking.application.port.out.WriteBookingPort;
@@ -20,6 +22,7 @@ import com.carrental.shared.error.DomainException;
 import com.carrental.shared.error.ErrorCode;
 import com.carrental.shared.logging.LogEventCapture;
 import com.carrental.shared.sql.SqlLoader;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -27,11 +30,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,6 +51,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -64,11 +71,12 @@ class BookingHoldExpiryIntegrationTest {
     @Autowired private SweepExpiredBookingHoldsUseCase sweeps;
     @Autowired private ExpireBookingHoldUseCase expiry;
     @Autowired private CancelBookingUseCase cancellations;
+    @Autowired private RecordBookingReceiptUseCase recordReceipts;
     @Autowired private WriteBookingPort writes;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private SqlLoader sql;
-    @Autowired private ReceiptDirectory receipts;
+    @MockitoSpyBean private ReceiptDirectory receipts;
     @MockitoSpyBean private ReadBookingPort reads;
     @MockitoSpyBean private AvailabilityDirectory availability;
     @MockitoBean(name = "applicationClock") private Clock clock;
@@ -282,6 +290,197 @@ class BookingHoldExpiryIntegrationTest {
         }
         var next = availability.hold(f.vehicleId(), new Period(START, END), terms().turnaroundBuffer(), "DT-2611-RACEOK");
         assertNotEquals(f.booking().reservationCode(), next.code());
+    }
+
+    @Test
+    void receiptAtExactCutoffExpiresBookingAndRefundsAllMoneyInSameTransaction() {
+        var booking = fixture(null, null).booking();
+        record(receipt(booking, 30));
+        when(clock.instant()).thenReturn(DUE);
+        record(receipt(booking, booking.price().amounts().deposit()));
+        assertExpired(booking);
+        var ledger = new BookingRefundTestFixture(receipts, jdbc, transactions);
+        assertEquals(List.of(cancellation(30 + booking.price().amounts().deposit(), "HOLD_EXPIRY", DUE)),
+                ledger.obligations(booking));
+        assertReceiptState(booking, "CANCELLED", "RELEASED", 2, 0);
+    }
+
+    @Test
+    void confirmationFailureAfterScheduleWriteRollsBackReceiptAuditRefundAndKey() {
+        var booking = fixture(null, null).booking();
+        var input = receipt(booking, booking.price().amounts().deposit() + 25);
+        var failure = new IllegalStateException("Simulated failure after confirming reservation.");
+        doAnswer(call -> { call.callRealMethod(); throw failure; })
+                .when(availability).confirm(booking.reservationCode(), CREATED);
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> record(input)));
+        assertPending(booking);
+        assertReceiptState(booking, "PENDING_PAYMENT", "HELD", 0, 0);
+        var ledger = new BookingRefundTestFixture(receipts, jdbc, transactions);
+        assertTrue(ledger.obligations(booking).isEmpty());
+        doCallRealMethod().when(availability).confirm(booking.reservationCode(), CREATED);
+        record(input);
+        assertReceiptState(booking, "CONFIRMED", "CONFIRMED", 1, 1);
+        assertEquals(BigDecimal.valueOf(25), ledger.obligations(booking).getFirst().amount());
+    }
+
+    /** Mỗi biến thể giữ transaction thắng mở đến khi kết nối còn lại thực sự chờ khoá. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void fullReceiptRacesExpiry(boolean receiptWins) throws Exception {
+        var booking = fixture(null, null).booking();
+        var command = receipt(booking, booking.price().amounts().deposit());
+        var winnerWriting = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var loserStarted = new CountDownLatch(1);
+        var winnerPid = new AtomicInteger();
+        var loserPid = new AtomicInteger();
+        ReadBookingPort readTarget = AopTestUtils.getUltimateTargetObject(reads);
+        if (receiptWins) {
+            when(clock.instant()).thenReturn(DUE.minusNanos(1000));
+            doAnswer(call -> {
+                var result = call.callRealMethod();
+                pauseWinner(winnerPid, winnerWriting, finish);
+                return result;
+            }).when(receipts).record(any());
+            doAnswer(call -> observeLoser(call, loserPid, loserStarted)).when(readTarget).loadForExpiry(booking.code());
+        } else {
+            when(clock.instant()).thenReturn(DUE);
+            doAnswer(call -> {
+                var result = call.callRealMethod();
+                pauseWinner(winnerPid, winnerWriting, finish);
+                return result;
+            }).when(availability).expireHold(booking.reservationCode(), DUE);
+            doAnswer(call -> observeLoser(call, loserPid, loserStarted)).when(readTarget).loadForReceipt(booking.code());
+        }
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var winner = workers.submit(() -> receiptWins ? record(command) : expiry.expire(command(booking)));
+            assertTrue(winnerWriting.await(10, TimeUnit.SECONDS));
+            when(clock.instant()).thenReturn(DUE);
+            var loser = workers.submit(() -> receiptWins ? expiry.expire(command(booking)) : record(command));
+            assertTrue(loserStarted.await(10, TimeUnit.SECONDS));
+            assertNotEquals(winnerPid.get(), loserPid.get());
+            awaitLock(loserPid.get());
+            finish.countDown();
+            assertNotNull(winner.get(20, TimeUnit.SECONDS));
+            var result = loser.get(20, TimeUnit.SECONDS);
+            if (receiptWins) assertEquals(false, result);
+            else assertInstanceOf(com.carrental.booking.application.view.BookingReceiptDetail.class, result);
+        } finally {
+            finish.countDown();
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
+        }
+        var ledger = new BookingRefundTestFixture(receipts, jdbc, transactions);
+        if (receiptWins) {
+            assertReceiptState(booking, "CONFIRMED", "CONFIRMED", 1, 1);
+            assertTrue(ledger.obligations(booking).isEmpty());
+            var state = receiptState(booking);
+            assertEquals(state.get("status_changed_at"), state.get("reservation_changed_at"));
+            assertEquals(DUE.minusNanos(1000), ((java.sql.Timestamp) state.get("status_changed_at")).toInstant());
+        } else {
+            assertExpired(booking);
+            assertReceiptState(booking, "CANCELLED", "RELEASED", 1, 0);
+            var due = ledger.obligations(booking).getFirst();
+            assertEquals("CANCELLED_BOOKING_RECEIPT", due.reason());
+            assertEquals(BigDecimal.valueOf(command.amount().longValueExact()), due.amount());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void twoReceiptsSerializeBookingAndConfirmOnlyOnce(boolean sameKey) throws Exception {
+        var booking = fixture(null, null).booking();
+        var first = receipt(booking, booking.price().amounts().deposit());
+        var second = sameKey ? first : receipt(booking, 50);
+        var firstWriting = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var secondStarted = new CountDownLatch(1);
+        var firstPid = new AtomicInteger();
+        var secondPid = new AtomicInteger();
+        doAnswer(call -> {
+            var result = call.callRealMethod();
+            if (firstPid.get() == 0) pauseWinner(firstPid, firstWriting, finish);
+            return result;
+        }).when(receipts).record(any());
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var a = workers.submit(() -> record(first));
+            assertTrue(firstWriting.await(10, TimeUnit.SECONDS));
+            ReadBookingPort readTarget = AopTestUtils.getUltimateTargetObject(reads);
+            doAnswer(call -> observeLoser(call, secondPid, secondStarted)).when(readTarget).loadForReceipt(booking.code());
+            var b = workers.submit(() -> record(second, sameKey ? "TK-ACTOR1" : "TK-ACTOR2"));
+            assertTrue(secondStarted.await(10, TimeUnit.SECONDS));
+            assertNotEquals(firstPid.get(), secondPid.get());
+            awaitLock(secondPid.get());
+            finish.countDown();
+            var resultA = a.get(20, TimeUnit.SECONDS);
+            var resultB = b.get(20, TimeUnit.SECONDS);
+            if (sameKey) assertEquals(resultA, resultB);
+            else assertNotEquals(resultA.code(), resultB.code());
+        } finally {
+            finish.countDown();
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
+        }
+        assertReceiptState(booking, "CONFIRMED", "CONFIRMED", sameKey ? 1 : 2, 1);
+        assertEquals(BigDecimal.valueOf(sameKey ? 0 : 50), receiptState(booking).get("amount_due"));
+    }
+
+    private com.carrental.booking.application.view.BookingReceiptDetail record(RecordBookingReceiptCommand input) {
+        return record(input, "TK-ACTOR1");
+    }
+
+    private com.carrental.booking.application.view.BookingReceiptDetail record(RecordBookingReceiptCommand input, String actorCode) {
+        try (var scope = ServiceCallerTestScope.open(new CallerRef(actorCode, Set.of("ACCOUNTANT"), null))) {
+            return recordReceipts.record(input);
+        }
+    }
+
+    private static RecordBookingReceiptCommand receipt(Booking booking, long amount) {
+        return new RecordBookingReceiptCommand(booking.code(), BigDecimal.valueOf(amount), UUID.randomUUID().toString(),
+                null, UUID.randomUUID().toString(), UUID.randomUUID().toString());
+    }
+
+    private void pauseWinner(AtomicInteger connection, CountDownLatch writing, CountDownLatch finish) throws InterruptedException {
+        connection.set(connection());
+        writing.countDown();
+        assertTrue(finish.await(12, TimeUnit.SECONDS));
+    }
+
+    private Object observeLoser(org.mockito.invocation.InvocationOnMock call, AtomicInteger connection,
+            CountDownLatch started) throws Throwable {
+        connection.set(connection());
+        started.countDown();
+        return call.callRealMethod();
+    }
+
+    private int connection() {
+        return jdbc.queryForObject(sql.load("sql/booking/read_connection_for_cancellation_test.sql"), Map.of(), Integer.class);
+    }
+
+    private void awaitLock(int pid) throws InterruptedException {
+        var end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < end) {
+            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = :pid AND wait_event_type = 'Lock')
+                    """, Map.of("pid", pid), Boolean.class))) return;
+            Thread.sleep(10);
+        }
+        fail("Expected the losing PostgreSQL connection to wait for a lock.");
+    }
+
+    private Map<String, Object> receiptState(Booking booking) {
+        return jdbc.queryForMap(sql.load("sql/booking/read_receipt_state_for_test.sql"), Map.of("code", booking.code()));
+    }
+
+    private void assertReceiptState(Booking booking, String status, String reservation, long receipts, long confirmations) {
+        var state = receiptState(booking);
+        assertEquals(status, state.get("booking_status"));
+        assertEquals(reservation, state.get("reservation_status"));
+        assertEquals(receipts, state.get("receipts"));
+        assertEquals(receipts, state.get("audits"));
+        assertEquals(confirmations, state.get("confirmations"));
     }
 
     /** Fixture giữ chỗ và đơn commit chung, owner/xe/mã riêng; không cần tạo tài khoản thật. */

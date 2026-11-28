@@ -28,6 +28,7 @@ class BookingWriteAdapter implements WriteBookingPort {
     private final String insertCreated;
     private final String cancelByCustomer;
     private final String cancelExpired;
+    private final String confirmPending;
 
     /** Tải SQL một lần; không tự commit header trước khi lưu dòng giá/lịch sử. */
     BookingWriteAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
@@ -38,6 +39,24 @@ class BookingWriteAdapter implements WriteBookingPort {
         insertCreated = loader.load(BookingSqlPaths.INSERT_CREATED);
         cancelByCustomer = loader.load(BookingSqlPaths.CANCEL_BY_CUSTOMER);
         cancelExpired = loader.load(BookingSqlPaths.CANCEL_EXPIRED_PENDING);
+        confirmPending = loader.load("sql/booking/confirm_pending_booking.sql");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean confirmPending(Booking confirmed, String actorAccountCode) {
+        if (confirmed.status() != BookingStatus.CONFIRMED) {
+            throw new IllegalArgumentException("Expected a confirmed booking.");
+        }
+        return SensitiveSql.execute(() -> {
+            int affected = jdbc.update(confirmPending, new MapSqlParameterSource()
+                    .addValue("code", confirmed.code(), Types.VARCHAR)
+                    .addValue("holdExpiresAt", timestamp(confirmed.holdExpiresAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .addValue("changedAt", timestamp(confirmed.statusChangedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+                    .addValue("actorAccountCode", actorAccountCode, Types.VARCHAR));
+            if (affected > 1) throw new IncorrectUpdateSemanticsDataAccessException("Expected at most one confirmation.");
+            return affected == 1;
+        });
     }
 
     /**

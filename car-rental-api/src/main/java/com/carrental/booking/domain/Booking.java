@@ -78,6 +78,10 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
         if (!endAt.isAfter(startAt) || !holdExpiresAt.isAfter(createdAt) || statusChangedAt.isBefore(createdAt)) {
             throw new IllegalArgumentException("Invalid booking timestamps.");
         }
+        if (status == BookingStatus.CONFIRMED && (paymentTerms.isEmpty() || !statusChangedAt.isBefore(holdExpiresAt)
+                || depositDeclaredAt.filter(statusChangedAt::isBefore).isPresent())) {
+            throw new IllegalArgumentException("Invalid booking confirmation.");
+        }
     }
 
     /** BR-102: đơn mới luôn chờ trả cọc, giữ đúng hạn do availability trả về. */
@@ -135,6 +139,18 @@ public record Booking(String code, String customerAccountCode, String quoteCode,
         return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
                 startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, extendedUntil,
                 status, createdAt, statusChangedAt, paymentTerms, initialHoldExpiresAt, Optional.of(at));
+    }
+
+    /** BR-104/239: chỉ gọi sau khi sổ đã xác nhận đủ cọc, cùng giao dịch với xác nhận khoá lịch. */
+    public Booking confirmDeposit(Instant at) {
+        requireTransitionTimestamp(at);
+        if (status != BookingStatus.PENDING_PAYMENT || paymentTerms.isEmpty()) {
+            throw DomainException.ruleViolation(ErrorCode.BOOKING_INVALID_STATUS_TRANSITION);
+        }
+        if (!at.isBefore(holdExpiresAt)) throw DomainException.ruleViolation(ErrorCode.HOLD_EXPIRED);
+        return new Booking(code, customerAccountCode, quoteCode, vehicleCode, branchCode, reservationCode,
+                startAt, endAt, rentalType, driveMode, pickupMethod, price, rentalTerms, holdExpiresAt,
+                BookingStatus.CONFIRMED, createdAt, at, paymentTerms, initialHoldExpiresAt, depositDeclaredAt);
     }
 
     /** Chỉ đổi trạng thái và mốc chuyển; không tính lại giá hoặc điều kiện của đơn (ADR-0014). */

@@ -12,8 +12,9 @@ public record BookingDetail(String code, String customerAccountCode, String quot
         String branchCode, String reservationCode, Instant startAt, Instant endAt, RentalType rentalType,
         DriveMode driveMode, PickupMethod pickupMethod, BookingPriceSnapshot price, BookingRentalTerms rentalTerms,
         Instant holdExpiresAt, BookingStatus status, Instant createdAt, Instant statusChangedAt, Optional<BookingPaymentTerms> paymentTerms, Optional<Instant> depositDeclaredAt) {
-    /** BR-238: suy từ dấu khai báo bất biến, không lưu hai nguồn trạng thái có thể lệch nhau. */
+    /** BR-238/239: suy từ trạng thái đơn và dấu khai báo, không lưu thêm nguồn trạng thái cọc. */
     public DepositStatus depositStatus() {
+        if (status == BookingStatus.CONFIRMED) return DepositStatus.PAID;
         return depositDeclaredAt.isPresent() ? DepositStatus.DECLARED : DepositStatus.PENDING;
     }
 

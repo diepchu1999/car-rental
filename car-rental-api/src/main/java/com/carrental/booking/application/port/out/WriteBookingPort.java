@@ -4,6 +4,9 @@ import com.carrental.booking.domain.Booking;
 
 /** Ghi đơn, dòng giá và lịch sử trong transaction của use case (BR-102/122/131). */
 public interface WriteBookingPort {
+    /** CAS đơn còn chờ và trong hạn, ghi lịch sử DEPOSIT_PAID cùng câu SQL (BR-104/239). */
+    boolean confirmPending(Booking confirmed, String actorAccountCode);
+
     /** BR-238: CAS chưa khai báo, đang chờ và còn hạn; transaction ngoài ghép với gia hạn giữ chỗ. */
     boolean declareDeposit(Booking declared);
 
