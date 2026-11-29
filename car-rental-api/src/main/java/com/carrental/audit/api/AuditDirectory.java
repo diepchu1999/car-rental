@@ -9,6 +9,9 @@ public interface AuditDirectory {
      */
     void recordPaymentReceipt(PaymentReceiptAudit receipt);
 
+    /** BR-213/215: ghi trong transaction hoàn, thất bại thì rollback cả sổ tiền. */
+    void recordRefundCompletion(RefundCompletionAudit completion);
+
     /**
      * Ghi một lần mở view-session và commit độc lập trước khi trả về.
      * Người gọi phải kiểm quyền trước; nếu ghi thất bại, không được trả dữ liệu/URL ảnh.

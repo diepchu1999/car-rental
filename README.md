@@ -130,6 +130,8 @@ Kế toán ghi khoản thực nhận bằng `POST /api/v1/admin/bookings/{code}/
 Đủ cọc trong hạn chuyển cả đơn và khoá lịch sang `CONFIRMED`. Tiền thừa hoặc tiền nhận sau huỷ
 được ghi thành khoản phải hoàn. Xem [API thanh toán](car-rental-docs/vi/api/payment.md) và collection
 [payment](postman/task-10-payment.postman_collection.json) để chạy thử theo vai trên dữ liệu local.
+Để ghi nhận hoàn tiền, kế toán lấy thông tin chuyển khoản cho khoản phải hoàn, chuyển thủ công rồi
+dùng mã bản sao đã nhận khi đánh dấu **Đã hoàn**. Xem [luồng hoàn tiền](car-rental-docs/vi/api/payment.md#chuẩn-bị-chuyển-khoản-hoàn).
 
 **Bảng hạng GPLX (BR-128):** khai báo tại `car-rental.identity.license-classes` trong
 `car-rental-api/src/main/resources/application.yml`: `cutover-date` hiện là `2025-01-01`,

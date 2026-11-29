@@ -112,6 +112,11 @@ public enum ErrorCode {
     /** BR-217: quản lý ghi thay phải có lý do; trả 422. */
     PAYMENT_OVERRIDE_REASON_REQUIRED("A reason is required when recording a payment on behalf of an accountant."),
 
+    /** BR-215: mã khoản phải hoàn không tồn tại; trả 404. */
+    REFUND_NOT_FOUND("The requested refund was not found."),
+    /** BR-215: khoản phải hoàn đã có bản ghi hoàn thành; trả 409. */
+    REFUND_ALREADY_COMPLETED("The refund has already been marked as completed."),
+
     /** Báo giá không tồn tại khi đọc theo BR-122. */
     QUOTE_NOT_FOUND("The requested quote was not found."),
 

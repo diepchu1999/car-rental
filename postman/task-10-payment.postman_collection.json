@@ -6,6 +6,12 @@
   },
   "variable": [
     {
+      "key": "t10cRefundCode",
+      "value": "",
+      "type": "string",
+      "description": "Mã khoản phải hoàn còn chờ để chạy Part 5.1 trên local."
+    },
+    {
       "key": "keycloakBaseUrl",
       "value": "http://localhost:8080",
       "type": "string"
@@ -6250,6 +6256,699 @@
                       "const b=pm.response.json();",
                       "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
                       "pm.test('Expected rejection',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('ACCESS_DENIED');});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Part 5.1 - Mark refund completed (BR-215)",
+      "description": "Local giả. Đặt t10cRefundCode là mã khoản phải hoàn còn chờ với khách đã lưu ngân hàng. Chạy A rồi B bằng Runner.",
+      "item": [
+        {
+          "name": "A - ACCOUNTANT prepares and completes refund",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check ACCOUNTANT identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-213/215: xác nhận đúng người thao tác trước khi gọi API hoàn."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10cIdentityChecked');",
+                      "if(!/^TT-[0-9]{4}-[A-Z0-9]{8}$/.test(pm.collectionVariables.get('t10cRefundCode')||'')){pm.execution.setNextRequest(null);throw new Error('Set the pending refund code in collection Variables: t10cRefundCode.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('ACCOUNTANT');",
+                      "pm.test('Expected role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected role and restart the folder.');}",
+                      "pm.variables.set('t10cIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Prepare registered refund destination",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/destination-snapshots",
+                "description": "BR-215: lấy thông tin chuyển và giữ tham chiếu bản sao mã hoá cho đúng khoản phải hoàn."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Snapshot matches refund and has destination details',()=>{pm.expect(b.data).to.have.all.keys('destinationReference','refundCode','amount','bankCode','accountNumber','accountHolder');pm.expect(b.data.refundCode).to.equal(pm.collectionVariables.get('t10cRefundCode'));pm.expect(b.data.amount).to.be.above(0);pm.expect(b.data.destinationReference).to.match(/^[a-f0-9-]{36}$/);for(const k of ['bankCode','accountNumber','accountHolder'])pm.expect(b.data[k]).to.be.a('string').and.not.empty;});",
+                      "pm.variables.set('t10cDestination',b.data.destinationReference);pm.variables.set('t10cAmount',b.data.amount);",
+                      "pm.variables.set('t10cKey',pm.variables.replaceIn('{{$guid}}'));pm.variables.set('t10cAnotherKey',pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Mark refund completed",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10cKey}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/completions",
+                "description": "BR-213/215: đánh dấu hoàn khoản thử local, không chuyển tiền thật.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"destinationReference\": \"{{t10cDestination}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Immutable completion',()=>{pm.expect(b.data).to.have.all.keys('code','refundCode','amount','completedAt','status');pm.expect(b.data.code).to.match(/^TT-[0-9]{4}-[A-Z0-9]{8}$/);pm.expect(b.data.refundCode).to.equal(pm.collectionVariables.get('t10cRefundCode'));pm.expect(b.data.amount).to.equal(Number(pm.variables.get('t10cAmount')));pm.expect(b.data.status).to.equal('COMPLETED');});",
+                      "pm.variables.set('t10cCompletion',JSON.stringify(b.data));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Replay completion with same key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10cKey}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/completions",
+                "description": "BR-213: phát lại đúng kết quả, không ghi hoàn lần hai.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"destinationReference\": \"{{t10cDestination}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Original completion replayed',()=>pm.expect(b.data).to.deep.equal(JSON.parse(pm.variables.get('t10cCompletion'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "05 - Reject completion with new key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10cAnotherKey}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/completions",
+                "description": "BR-215: key mới không thể đánh dấu cùng khoản lần hai.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"destinationReference\": \"{{t10cDestination}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==409){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('REFUND_ALREADY_COMPLETED',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('REFUND_ALREADY_COMPLETED');});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "06 - Reject prepare after completion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/destination-snapshots",
+                "description": "BR-215: khoản đã hoàn không mở lại thông tin chuyển."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==409){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('REFUND_ALREADY_COMPLETED',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('REFUND_ALREADY_COMPLETED');});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "B - BRANCH_STAFF is denied",
+          "auth": {
+            "type": "oauth2",
+            "oauth2": [
+              {
+                "key": "grant_type",
+                "value": "authorization_code_with_pkce",
+                "type": "string"
+              },
+              {
+                "key": "authUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+                "type": "string"
+              },
+              {
+                "key": "accessTokenUrl",
+                "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+                "type": "string"
+              },
+              {
+                "key": "clientId",
+                "value": "admin-web",
+                "type": "string"
+              },
+              {
+                "key": "clientSecret",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "key": "redirect_uri",
+                "value": "https://oauth.pstmn.io/v1/callback",
+                "type": "string"
+              },
+              {
+                "key": "scope",
+                "value": "openid",
+                "type": "string"
+              },
+              {
+                "key": "challengeAlgorithm",
+                "value": "S256",
+                "type": "string"
+              },
+              {
+                "key": "state",
+                "value": "{{$guid}}",
+                "type": "string"
+              },
+              {
+                "key": "client_authentication",
+                "value": "body",
+                "type": "string"
+              },
+              {
+                "key": "addTokenTo",
+                "value": "header",
+                "type": "string"
+              },
+              {
+                "key": "tokenName",
+                "value": "Car Rental Task 10 admin-web",
+                "type": "string"
+              },
+              {
+                "key": "useBrowser",
+                "value": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "01 - Check BRANCH_STAFF identity",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+                "description": "BR-213/215: xác nhận đúng người thao tác trước khi gọi API hoàn."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.unset('t10cIdentityChecked');",
+                      "if(!/^TT-[0-9]{4}-[A-Z0-9]{8}$/.test(pm.collectionVariables.get('t10cRefundCode')||'')){pm.execution.setNextRequest(null);throw new Error('Set the pending refund code in collection Variables: t10cRefundCode.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==200){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "const ok=b.data&&Array.isArray(b.data.roles)&&b.data.roles.includes('BRANCH_STAFF');",
+                      "pm.test('Expected role',()=>pm.expect(Boolean(ok)).to.equal(true));",
+                      "if(!ok){pm.execution.setNextRequest(null);throw new Error('Select the expected role and restart the folder.');}",
+                      "pm.variables.set('t10cIdentityChecked',true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "02 - Reject staff viewing bank destination",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/destination-snapshots",
+                "description": "BR-215: nhân viên chi nhánh không được mở tài khoản đích."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==403){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('ACCESS_DENIED',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('ACCESS_DENIED');});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "03 - Reject staff completing refund",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{t10cStaffKey}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/completions",
+                "description": "BR-213/215: nhân viên chi nhánh không được ghi tiền hoàn.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"destinationReference\": \"00000000-0000-4000-8000-000000000001\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}",
+                      "pm.variables.set('t10cStaffKey',pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==403){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('ACCESS_DENIED',()=>{pm.expect(b.success).to.equal(false);pm.expect(b.data).to.equal(null);pm.expect(b.error.code).to.equal('ACCESS_DENIED');});"
                     ]
                   }
                 }

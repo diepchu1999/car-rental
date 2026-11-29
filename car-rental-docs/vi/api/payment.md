@@ -59,3 +59,47 @@ Nghiệm thu local bằng collection
 Chạy riêng A → G theo vai, một iteration, bật **Keep variable values**. B, D và F dùng cùng CUSTOMER
 đã consent và có giấy tờ hợp lệ. B cần khách không có đơn chờ. C và E dùng ACCOUNTANT.
 Các bài kiểm tra tích hợp PostgreSQL đối chiếu khoản phải hoàn và hai trạng thái sau khi ghi.
+
+## Chuẩn bị chuyển khoản hoàn
+
+`POST /api/v1/admin/refunds/{code}/destination-snapshots` dùng mã **khoản phải hoàn** `TT-<yymm>-<8>`.
+Token `admin-web` phải có vai `ACCOUNTANT` hoặc `ADMIN`. Request không có body. HTTP **201** trả
+`destinationReference`, `refundCode`, `amount`, `bankCode`, `accountNumber` và `accountHolder`.
+Response có `Cache-Control: no-store`. Thông tin tài khoản dùng để kế toán chuyển khoản thủ công.
+
+Hệ thống lưu mã tham chiếu cùng bản sao mã hoá của **đúng** dữ liệu vừa hiển thị. Nếu chưa chuyển và
+cần lấy tài khoản hiện tại, gọi lại. Nếu đã chuyển, giữ mã tham chiếu của tài khoản đã dùng, kể cả khi
+khách đổi tài khoản sau đó. Mỗi mã chỉ dùng được cho khoản phải hoàn đã tạo nó.
+
+## Đánh dấu đã hoàn
+
+`POST /api/v1/admin/refunds/{code}/completions` nhận header `Idempotency-Key` và body sau.
+
+```json
+{
+  "destinationReference": "d6a26765-e127-4ac0-af93-2ba39846e06a"
+}
+```
+
+Sau khi đối chiếu khoản thực tế đã chuyển, dùng tham chiếu từ bước chuẩn bị tương ứng. Số tiền lấy từ
+khoản phải hoàn. Hệ thống chép bản sao mã hoá vào bản ghi hoàn thành và ghi audit trong cùng giao dịch
+(BR-213, BR-215, ADR-0011). Chỉ có một bản ghi hoàn thành cho một khoản phải hoàn. Endpoint ghi nhận kết quả
+chuyển tay, không gửi lệnh tới ngân hàng.
+
+HTTP **201** trả `code` của khoản đã hoàn, `refundCode` của khoản phải hoàn, `amount`, `completedAt`
+và `status: "COMPLETED"`. Phát lại cùng người ghi, key và nội dung trong 24 giờ trả lại **201 và cùng
+kết quả**. Response hoàn thành không có dữ liệu ngân hàng.
+
+| HTTP | Mã lỗi | Trường hợp |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | Thiếu key, mã tham chiếu sai định dạng, không tồn tại hoặc thuộc khoản khác |
+| 401 | `UNAUTHENTICATED` | Thiếu token hợp lệ |
+| 403 | `ACCESS_DENIED` | Sai vai hoặc audience |
+| 404 | `REFUND_NOT_FOUND` | Mã khoản phải hoàn không tồn tại |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | Key của cùng người ghi còn hạn và nội dung khác |
+| 409 | `REFUND_ALREADY_COMPLETED` | Khoản đã hoàn, yêu cầu hiện tại không phải lượt phát lại hợp lệ |
+| 422 | `BANK_ACCOUNT_REQUIRED` | Khách chưa đăng ký tài khoản ngân hàng |
+
+Postman **Part 5.1** dùng một khoản phải hoàn còn chờ với khách đã lưu ngân hàng. Đặt
+`t10cRefundCode` ở **Variables** của collection. Chạy A bằng ACCOUNTANT, B bằng BRANCH_STAFF.
+Runner tự truyền mã bản sao giữa các request. Dùng một mã khoản phải hoàn mới nếu chạy lại cả hai folder.
