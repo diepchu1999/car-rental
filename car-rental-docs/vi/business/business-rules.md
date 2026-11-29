@@ -685,7 +685,8 @@ người đối chiếu sao kê ngân hàng. `BRANCH_MANAGER` xác nhận thay k
 Khách phải đăng ký sẵn số tài khoản ngân hàng trong app. Mọi khoản hoàn tiền chuyển về tài khoản này.
 
 **Bắt buộc trước khi khách báo đã chuyển cọc** (BR-238) — từ lúc đó mới có tiền có thể phải hoàn. Số tài
-khoản **mã hoá khi lưu**, không log đầy đủ (security-guideline §4).
+khoản **mã hoá khi lưu**, không log đầy đủ (security-guideline §4). **Mỗi lần nhân viên xem số tài khoản đầy
+đủ của khách đều ghi audit** — ai xem, của ai, lúc nào (security-guideline §3; Tech Owner duyệt 29/11/2026).
 *Nguồn: §8, §10.5. Thời điểm bắt buộc: Tech Owner duyệt 19/11/2026.*
 
 ### BR-215 — Thời hạn hoàn tiền ✅ GĐ1

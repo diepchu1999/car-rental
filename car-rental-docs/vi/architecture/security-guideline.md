@@ -85,6 +85,8 @@ Hệ thống lưu CCCD, GPLX, ảnh tình trạng xe, vị trí, và dữ liệu
 - Truy cập ảnh giấy tờ qua **liên kết ký ngắn hạn**, sinh mỗi lần, không cache, không công khai.
 - Số CCCD và GPLX: hash để tìm kiếm, mã hoá bản rõ.
 - **Audit mọi lần đọc giấy tờ của người khác** — ai đọc, đọc của ai, lúc nào.
+- **Audit mọi lần nhân viên xem số tài khoản ngân hàng đầy đủ của khách** (ví dụ khi chuẩn bị hoàn tiền) —
+  cùng tiêu chuẩn với giấy tờ (BR-214). Khách xem tài khoản của chính mình thì không cần.
 - Vị trí xe và tài xế chỉ lộ khi đang có chuyến. Dữ liệu GPS lịch sử giữ đúng thời hạn cần cho
   tranh chấp và phạt nguội, không giữ lâu hơn.
 
