@@ -49,7 +49,8 @@ Việc nhỏ thì kế hoạch chỉ vài dòng — **nhưng vẫn dừng chờ 
 | Việc | Ai làm |
 |---|---|
 | Viết `src/main/**` (gồm migration, `.sql`) và `src/test/**` | **codex** |
-| Chạy `./mvnw`, gọi API bằng Postman, chạy SQL kiểm tra CSDL | **Tech Owner** — codex hướng dẫn, **không tự chạy** |
+| Chạy Maven, gọi API bằng Postman, chạy SQL kiểm tra CSDL | **Tech Owner** — codex hướng dẫn, **không tự chạy** |
+| Đọc báo cáo XML của lượt Maven Tech Owner vừa chạy | **codex** |
 | Review cuối task | Chief Architect |
 
 codex chỉ chạy lệnh **đọc**: `git status`, `git diff`, `git log`, tìm và đọc file.
@@ -58,7 +59,12 @@ codex chỉ chạy lệnh **đọc**: `git status`, `git diff`, `git log`, tìm 
    chạy và báo kết quả, rồi mới sang phần sau. **Không viết cả task một lượt.**
 2. **Đầu mỗi phần:** làm gì, vì sao, trích mã BR. **Cuối mỗi phần:** liệt kê file đã tạo hoặc sửa.
 3. **Hướng dẫn chạy đủ để làm theo mà không phải đoán:**
-   - **Test:** đúng lệnh `./mvnw ... -Dtest=...`, chạy ở thư mục nào, kết quả đúng trông thế nào.
+   - **Test:** đưa lệnh `mvn ... -Dtest=...` trong khối một dòng để Tech Owner dán vào IntelliJ
+     **Run Anything** (nhấn Control hai lần). Ghi rõ Maven module cần chọn và kết quả mong đợi.
+     Khi Tech Owner báo đã chạy xong, codex tự đọc `target/surefire-reports/TEST-*.xml` và
+     `target/failsafe-reports/TEST-*.xml` nếu có, ở từng dự án vừa chạy. Chỉ dùng XML thuộc lượt vừa
+     chạy. Tổng hợp số test chạy, đạt, trượt, lỗi, bỏ qua và chỉ rõ test lỗi. Nếu không xác định
+     được XML của lượt đó hoặc build dừng trước khi tạo báo cáo, xin phần console liên quan.
    - **API (Postman):** giao **file collection import được** (mục "Postman" dưới) — Tech Owner import rồi
      bấm chạy, không copy tay. Trong hướng dẫn chỉ cần nói chạy thư mục hay request nào, kết quả mong đợi.
    - **SQL kiểm tra CSDL:** câu lệnh hoàn chỉnh, chạy bằng gì, kết quả mong đợi. Câu phá hoại chạy
@@ -110,13 +116,16 @@ codex chỉ chạy lệnh **đọc**: `git status`, `git diff`, `git log`, tìm 
 
 ## Bước 4 — Kết thúc
 
-1. Hướng dẫn Tech Owner chạy `./mvnw clean verify` ở **mọi dự án bị chạm** (`car-rental-api/`, và
-   `car-rental-keycloak/` nếu có), báo số test và số giây.
-2. Báo cáo — Chief Architect **chỉ đọc code, không chạy gì**, nên số đo của review lấy từ đây:
+1. Đưa khối `mvn clean verify` để Tech Owner chạy qua **Run Anything** với **mọi dự án bị chạm**
+   (`car-rental-api/`, và `car-rental-keycloak/` nếu có). Khi Tech Owner báo xong, codex tự lấy
+   số test từ XML như Bước 3. Lấy thời gian build từ dòng `Total time` của Maven. Nếu chưa có
+   console của lượt chạy, chỉ xin dòng đó khi số test đã xác minh được bằng XML.
+2. Codex soạn **báo cáo nghiệm thu để Tech Owner chuyển cho Chief Architect**. Chief Architect
+   chỉ đọc code và dùng số đo trong báo cáo:
    - **Số đo — bắt buộc, thiếu thì review chưa bắt đầu:**
      - Lệnh đã chạy, ai chạy (Tech Owner hay codex), lúc nào.
-     - Số test của **từng dự án**: chạy · đạt · trượt · bỏ qua, so với mốc trước task.
-     - Thời gian build của từng dự án.
+     - Số test của **từng dự án** từ XML: chạy · đạt · trượt · lỗi · bỏ qua, so với mốc trước task.
+     - Thời gian build của từng dự án từ dòng `Total time` của Maven.
      - Kết quả **phép thử phá hoại** (câu SQL, mã lỗi hoặc tên constraint nhận được).
      - Kết quả **phép thử đảo**: gỡ cơ chế nào, test nào đỏ, khôi phục rồi xanh lại.
      - Số đo hiệu năng — chỉ khi task có khẳng định về hiệu năng.
