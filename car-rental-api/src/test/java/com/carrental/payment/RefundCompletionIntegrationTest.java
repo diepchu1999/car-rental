@@ -11,6 +11,8 @@ import com.carrental.payment.api.ReceiptRecording;
 import com.carrental.payment.api.RefundDueDirectory;
 import com.carrental.payment.api.RefundDueRef;
 import com.carrental.payment.application.port.out.WriteRefundCompletionPort;
+import com.carrental.pricing.api.HolidayCalendarDirectory;
+import com.carrental.pricing.api.HolidayCalendarRef;
 import com.carrental.shared.sql.SensitiveSql;
 import com.carrental.shared.sql.SensitiveSqlFailure;
 import java.math.BigDecimal;
@@ -21,7 +23,10 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -74,6 +79,7 @@ class RefundCompletionIntegrationTest {
     @MockitoBean(name = "applicationClock") private Clock clock;
     @MockitoSpyBean private WriteRefundCompletionPort writes;
     @MockitoSpyBean private AuditDirectory audit;
+    @MockitoSpyBean private HolidayCalendarDirectory calendars;
 
     @BeforeEach
     void fixedClock() {
@@ -212,6 +218,66 @@ class RefundCompletionIntegrationTest {
         assertEquals(1L, countCompletions(first));
         assertEquals(1L, countCompletions(second));
         assertEquals(1L, countCompletions(third));
+    }
+
+    /** Tất cả nghĩa vụ chưa hoàn vẫn xuất hiện, theo hạn gốc và mã tại thời điểm đọc. */
+    @Test
+    void refundQueuePagesFrozenDeadlinesAndKeepsOverdueAndMissingBankItems() throws Exception {
+        when(clock.instant()).thenReturn(NOW.minus(Duration.ofDays(9)));
+        var overdue = fixture();
+        assertTrue(overdue.due().dueAt().isBefore(NOW));
+        when(clock.instant()).thenReturn(NOW);
+        doReturn(new HolidayCalendarRef(LocalDate.of(2026, 11, 29), Set.of())).when(calendars).at(any());
+        var first = fixture();
+        var second = fixture();
+        var completed = fixture();
+        assertEquals(first.due().dueAt(), second.due().dueAt());
+        assertTrue(first.due().calendarIncomplete());
+        registerBank(completed, ORIGINAL_ACCOUNT);
+        String accountant = tokens.accountantToken(clock);
+        String ref = reference(prepare(completed, accountant));
+        success(complete(completed, accountant, random(), ref), 201);
+
+        var items = pendingRefunds(accountant);
+        var expected = List.of(overdue.due(), first.due(), second.due()).stream()
+                .sorted(Comparator.comparing(RefundDueRef::dueAt).thenComparing(RefundDueRef::code)).toList();
+        var expectedCodes = expected.stream().map(RefundDueRef::code).toList();
+        assertEquals(expectedCodes, items.keySet().stream().filter(expectedCodes::contains).toList());
+        assertFalse(items.containsKey(completed.due().code()));
+        for (var due : expected) {
+            var item = items.get(due.code());
+            assertEquals(Set.of("code", "bookingCode", "branchCode", "amount", "reason", "createdAt", "dueAt",
+                    "calendarIncomplete"), Set.copyOf(item.propertyNames()));
+            assertEquals(due.bookingCode(), item.path("bookingCode").asString());
+            assertEquals(due.amount(), item.path("amount").decimalValue());
+            assertEquals(due.reason(), item.path("reason").asString());
+            assertEquals(due.dueAt(), Instant.parse(item.path("dueAt").asString()));
+            assertEquals(due.calendarIncomplete(), item.path("calendarIncomplete").booleanValue());
+        }
+        error(send("POST", path(first, "destination-snapshots"), null, accountant, null), 422, "BANK_ACCOUNT_REQUIRED");
+    }
+
+    private Map<String, JsonNode> pendingRefunds(String token) throws Exception {
+        var items = new LinkedHashMap<String, JsonNode>();
+        String cursor = null;
+        for (int pageNumber = 0; pageNumber < 200; pageNumber++) {
+            var page = success(send("GET", "/api/v1/admin/refunds/pending?limit=1" + (cursor == null ? "" : "&cursor=" + cursor),
+                    null, token, null), 200);
+            assertEquals(Set.of("items", "hasMore", "nextCursor"), Set.copyOf(page.propertyNames()));
+            assertTrue(page.path("items").size() <= 1);
+            for (var item : page.path("items")) {
+                assertNull(items.putIfAbsent(item.path("code").asString(), item), "Duplicate refund across pages.");
+            }
+            if (!page.path("hasMore").booleanValue()) {
+                assertTrue(page.path("nextCursor").isNull());
+                return items;
+            }
+            var next = page.path("nextCursor").asString();
+            assertFalse(next.isBlank());
+            assertNotEquals(cursor, next);
+            cursor = next;
+        }
+        return fail("Pending refund cursor did not reach the last page.");
     }
 
     @ParameterizedTest

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Chiếm khoá phát lại và ghi bản hoàn trong transaction của use case BR-213/215. */
 @Repository
 @Transactional(propagation = Propagation.MANDATORY)
 class RefundCompletionWriteAdapter implements WriteRefundCompletionPort {
@@ -26,6 +27,7 @@ class RefundCompletionWriteAdapter implements WriteRefundCompletionPort {
     private final String insertCode;
     private final String insert;
 
+    /** Nạp SQL của cơ chế claim và ghi sổ, mỗi thao tác gọi một câu đã đặt tên. */
     RefundCompletionWriteAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
         this.jdbc = jdbc;
         claim = loader.load("sql/payment/claim_refund_completion_idempotency.sql");
@@ -34,6 +36,7 @@ class RefundCompletionWriteAdapter implements WriteRefundCompletionPort {
         insert = loader.load("sql/payment/insert_refund_completion.sql");
     }
 
+    /** Claim tại CSDL giữ khoá tới commit. Đọc lại fingerprint khi đụng một key còn hạn. */
     @Override
     public Optional<String> claim(RefundCompletionKey key) {
         var parameters = new MapSqlParameterSource().addValue("actor", key.actorAccountCode())
@@ -48,11 +51,13 @@ class RefundCompletionWriteAdapter implements WriteRefundCompletionPort {
         });
     }
 
+    /** Thử giữ mã nghiệp vụ mới, trả false khi trùng mã. */
     @Override
     public boolean tryInsertCode(String code) {
         return SensitiveSql.execute(() -> !jdbc.queryForList(insertCode, Map.of("code", code), Long.class).isEmpty());
     }
 
+    /** Sao tiền và bản mã tại CSDL, dịch vi phạm đúng UNIQUE của khoản nguồn thành lỗi 409. */
     @Override
     public boolean insert(RefundCompletion completion) {
         var parameters = new MapSqlParameterSource().addValue("code", completion.code()).addValue("refundCode", completion.refundCode())

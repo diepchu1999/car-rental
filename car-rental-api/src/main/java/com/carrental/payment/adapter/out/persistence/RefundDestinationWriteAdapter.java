@@ -11,16 +11,19 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Lưu bản mã đích theo khoản hoàn đã kiểm với câu INSERT cùng schema. */
 @Repository
 class RefundDestinationWriteAdapter implements WriteRefundDestinationPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final String insert;
 
+    /** Nạp SQL lưu bản sao và dấu vết người chuẩn bị. */
     RefundDestinationWriteAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
         this.jdbc = jdbc;
         this.insert = loader.load("sql/payment/insert_refund_destination_snapshot.sql");
     }
 
+    /** Chỉ ghi phong bì mã hoá trong transaction chuẩn bị, có che giá trị tham số và lỗi SQL. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void insert(RefundDestinationSnapshot snapshot) {

@@ -159,6 +159,24 @@ GET trả cùng cấu trúc response với trạng thái đơn, trạng thái c�
 Không tự huỷ theo đồng hồ, gia hạn hold, gọi lại pricing hoặc kiểm lại giấy tờ. Đơn hết hạn giữ chỗ vẫn đọc được.
 Kiểm chủ trong SQL trước khi đọc dòng giá. Mã có nội dung được tra nguyên văn, không đổi hoa thường/cắt khoảng trắng.
 
+## Hàng chờ xác nhận cọc
+
+`GET /api/v1/admin/bookings/pending-deposits` dành cho `ACCOUNTANT` và `ADMIN` có token `admin-web`
+(BR-213, BR-803). Trang gồm đơn `PENDING_PAYMENT` còn hạn tại thời điểm đọc và có bản sao điều kiện
+thanh toán. Gồm cả cọc `PENDING` và `DECLARED` (BR-103, BR-238, BR-239). Đúng mốc hết hạn, đơn không
+còn trong hàng chờ, kể cả khi job chưa đổi trạng thái.
+
+Mỗi dòng gồm `code`, `branchCode`, `deposit` đã đóng băng tính bằng VND, `depositStatus`,
+`depositDeclaredAt` (có thể null), `holdExpiresAt` và `createdAt`. Trả theo `createdAt` tăng dần,
+sau đó theo mã đơn. Tài khoản ngân hàng, thông tin định danh khách và ID số nằm ngoài response.
+
+Truy vấn nhận `limit` (mặc định 20, từ 1 tới 100) và tùy chọn `cursor` của trang trước.
+`data` trong HTTP **200** có `items`, `nextCursor` và `hasMore`. Khi hết trang,
+`nextCursor: null`, `hasMore: false`. Không đổi tài khoản giữa các trang. Cursor khác người,
+khác hàng chờ, sai định dạng hoặc tham số không hợp lệ trả **400 `INVALID_REQUEST`**.
+Thiếu token trả **401 `UNAUTHENTICATED`**. Sai vai trả **403 `ACCESS_DENIED`**.
+Mỗi trang phản ánh dữ liệu lúc đọc. Khi trạng thái đơn thay đổi, tải lại từ trang đầu để làm mới hàng chờ.
+
 ## Khách huỷ đơn chờ
 
 `POST /api/v1/client/bookings/{code}/cancel` không cần body hoặc `Idempotency-Key`.

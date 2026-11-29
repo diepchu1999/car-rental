@@ -45,6 +45,7 @@ class RefundCompletionCommandService implements PrepareRefundDestinationUseCase,
     private final AuditDirectory audit;
     private final Clock clock;
 
+    /** Lắp các cổng danh tính, sổ tiền, audit và đồng hồ để giữ giao dịch ở application. */
     RefundCompletionCommandService(CallerDirectory callers, BankAccountDirectory bankAccounts,
             RefundBankAccountDirectory destinationAccounts, ReadRefundDuePort dues, ReadRefundCompletionPort reads,
             WriteRefundCompletionPort writes, WriteRefundDestinationPort snapshots, GenerateLedgerCodePort codes,
@@ -61,6 +62,7 @@ class RefundCompletionCommandService implements PrepareRefundDestinationUseCase,
         this.clock = clock;
     }
 
+    /** Kiểm vai và khoản đang chờ, đọc đích một lần rồi lưu bản mã trước khi trả thông tin chuyển. */
     @Override
     @Transactional
     public RefundDestinationDetail prepare(PrepareRefundDestinationCommand command) {
@@ -78,6 +80,7 @@ class RefundCompletionCommandService implements PrepareRefundDestinationUseCase,
         return new RefundDestinationDetail(reference, due.code(), due.amount(), bank.bankCode(), bank.accountNumber(), bank.accountHolder());
     }
 
+    /** Chiếm key trước khi ghi. Bản đã hoàn, audit và key cùng commit hoặc cùng quay lui. */
     @Override
     @Transactional
     public RefundCompletionDetail complete(CompleteRefundCommand command) {

@@ -2,6 +2,7 @@ package com.carrental.booking.adapter.out.persistence;
 
 import com.carrental.booking.domain.*;
 import com.carrental.booking.application.view.BookingListItem;
+import com.carrental.booking.application.view.PendingDepositListItem;
 import com.carrental.shared.rental.DriveMode;
 import com.carrental.shared.rental.PickupMethod;
 import com.carrental.shared.rental.RentalType;
@@ -18,6 +19,10 @@ import org.springframework.jdbc.core.RowMapper;
 
 /** Khôi phục nguyên snapshot đã lưu; không gọi pricing/rental/config (ADR-0014). */
 final class BookingRowMappers {
+    static final RowMapper<PendingDepositListItem> PENDING_DEPOSIT = (rs, row) -> new PendingDepositListItem(
+            rs.getString("code"), rs.getString("branch_code"), rs.getLong("deposit"),
+            Optional.ofNullable(rs.getObject("deposit_declared_at", OffsetDateTime.class)).map(OffsetDateTime::toInstant).orElse(null),
+            instant(rs, "hold_expires_at"), instant(rs, "created_at"));
     static final RowMapper<BookingListItem> LIST_ITEM = (rs, row) -> new BookingListItem(
             rs.getString("code"), rs.getString("vehicle_code"), rs.getString("branch_code"),
             instant(rs, "start_at"), instant(rs, "end_at"), BookingStatus.valueOf(rs.getString("status")),

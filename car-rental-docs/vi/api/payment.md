@@ -103,3 +103,21 @@ kết quả**. Response hoàn thành không có dữ liệu ngân hàng.
 Postman **Part 5.1** dùng một khoản phải hoàn còn chờ với khách đã lưu ngân hàng. Đặt
 `t10cRefundCode` ở **Variables** của collection. Chạy A bằng ACCOUNTANT, B bằng BRANCH_STAFF.
 Runner tự truyền mã bản sao giữa các request. Dùng một mã khoản phải hoàn mới nếu chạy lại cả hai folder.
+
+## Hàng chờ khoản phải hoàn
+
+`GET /api/v1/admin/refunds/pending` dành cho `ACCOUNTANT` và `ADMIN` có token `admin-web`
+(BR-215, BR-803). Danh sách gồm khoản chưa có bản ghi hoàn thành, kể cả quá hạn, lịch lễ chưa đủ
+hoặc khách chưa đăng ký ngân hàng. Hạn hoàn được đọc từ bản ghi lúc phát sinh.
+
+Mỗi dòng có `code` của khoản phải hoàn, `bookingCode`, `branchCode`, `amount` (VND), `reason`,
+`createdAt`, `dueAt` và `calendarIncomplete`. Thứ tự là `dueAt` tăng dần, sau đó theo mã khoản phải
+hoàn. Để xem tài khoản đích, dùng thao tác chuẩn bị chuyển ở trên.
+
+Tham số, response và lỗi phân trang giống [hàng chờ xác nhận cọc](booking.md#hàng-chờ-xác-nhận-cọc).
+Mỗi hàng chờ có cursor riêng, dùng với chính tài khoản đã lấy cursor.
+
+Nghiệm thu local bằng **Part 5.2** trong [collection Task 10](../../../postman/task-10-payment.postman_collection.json).
+Chạy riêng A → D với ADMIN, CUSTOMER, ACCOUNTANT, BRANCH_STAFF. CUSTOMER đã consent, đủ giấy tờ,
+có tài khoản ngân hàng và chưa có đơn chờ. C dùng cursor để tìm đơn đã báo chuyển, ghi thừa
+50 VND trên đơn thử, rồi kiểm đơn rời hàng chờ cọc và có khoản mới trong hàng chờ hoàn.

@@ -34,6 +34,7 @@ class InternalAuditDirectory implements AuditDirectory {
                 receipt.requestId(), receipt.actorRole(), receipt.overrideReason()));
     }
 
+    /** Chuyển hợp đồng cross-module thành sự kiện đã kiểm trước khi giao use case ghi audit. */
     @Override
     public void recordRefundCompletion(RefundCompletionAudit completion) {
         refunds.recordRefundCompletion(new RefundCompletionAuditEvent(completion.actorAccountCode(),

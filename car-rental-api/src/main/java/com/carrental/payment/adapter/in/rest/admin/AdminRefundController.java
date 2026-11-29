@@ -20,23 +20,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Biên admin cho việc chuẩn bị đích chuyển rồi đánh dấu đã hoàn (BR-213/215). */
 @RestController
 @RequestMapping(path = "/api/v1/admin/refunds/{code}", produces = MediaType.APPLICATION_JSON_VALUE)
 class AdminRefundController {
     private final PrepareRefundDestinationUseCase destinations;
     private final CompleteRefundUseCase completions;
 
+    /** Chỉ nhận cổng vào cho hai thao tác hoàn tiền. */
     AdminRefundController(PrepareRefundDestinationUseCase destinations, CompleteRefundUseCase completions) {
         this.destinations = destinations;
         this.completions = completions;
     }
 
+    /** Trả dữ liệu chuyển khoản và tham chiếu bản sao thuộc đúng khoản phải hoàn đã kiểm quyền. */
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/destination-snapshots")
     public ApiResponse<RefundDestinationResponse> prepare(@PathVariable("code") String code) {
         return ApiResponse.success(RefundDestinationResponse.fromDomain(destinations.prepare(new PrepareRefundDestinationCommand(code))));
     }
 
+    /** Ghi nhận khoản đã chuyển, dùng khoá phát lại và mã truy vết từ biên HTTP. */
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping(path = "/completions", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<RefundCompletionResponse> complete(@PathVariable("code") String code,

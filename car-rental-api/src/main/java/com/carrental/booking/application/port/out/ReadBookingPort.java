@@ -5,11 +5,23 @@ import java.time.Instant;
 import com.carrental.booking.domain.Booking;
 import com.carrental.booking.application.query.BookingPagePosition;
 import com.carrental.booking.application.view.BookingListItem;
+import com.carrental.booking.application.view.PendingDepositListItem;
+import com.carrental.shared.pagination.TimePagePosition;
 import java.util.List;
 import java.util.Optional;
 
 /** Đọc snapshot trong schema booking; kiểm chủ ở use case và giới hạn thêm ngay tại SQL. */
 public interface ReadBookingPort {
+    /**
+     * BR-103/238/239: chọn đơn chờ có điều kiện thanh toán và còn hạn tại mốc máy chủ.
+     *
+     * @param asOf mốc xét hạn cho trang hiện tại
+     * @param after khoá tạo và mã của dòng cuối trang trước, hoặc {@code null} cho trang đầu
+     * @param fetchLimit số dòng tối đa, gồm một dòng để xác định còn trang sau
+     * @return phần hàng chờ theo mốc tạo và mã tăng dần
+     */
+    List<PendingDepositListItem> searchPendingDeposits(Instant asOf, TimePagePosition after, int fetchLimit);
+
     /** Khoá đơn trong giao dịch ghi khoản thu; use case chịu trách nhiệm giới hạn theo vai và chi nhánh. */
     Optional<Booking> loadForReceipt(String code);
 

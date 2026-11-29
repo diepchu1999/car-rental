@@ -39,6 +39,7 @@ class AuditEventWriteAdapter implements WriteAuditEventPort {
                     .addValue("actingFor", event.actingForRole()).addValue("reason", event.overrideReason()));
     }
 
+    /** Ghi sự kiện hoàn thành với đúng mã bản ghi và vai thực hiện. */
     @Override
     public void insertRefundCompletion(RefundCompletionAuditEvent event) {
         insertPaymentEvent(new MapSqlParameterSource()
@@ -50,6 +51,7 @@ class AuditEventWriteAdapter implements WriteAuditEventPort {
                 .addValue("actingFor", null, java.sql.Types.VARCHAR).addValue("reason", null, java.sql.Types.VARCHAR));
     }
 
+    /** Hai thao tác tiền chung câu INSERT và cùng bảo vệ dữ liệu tham số và lỗi SQL. */
     private void insertPaymentEvent(MapSqlParameterSource parameters) {
         SensitiveSql.execute(() -> {
             int count = jdbc.update(insertPaymentSql, parameters);

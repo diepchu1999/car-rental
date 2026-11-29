@@ -20,12 +20,14 @@ class RefundBankAccountQueryService implements GetRefundBankAccountUseCase {
     private final ReadBankAccountPort reads;
     private final BankAccountCryptoPort crypto;
 
+    /** Nhận cổng người gọi, kho lưu bản mã và cổng giải mã thuộc identity. */
     RefundBankAccountQueryService(CallerDirectory callers, ReadBankAccountPort reads, BankAccountCryptoPort crypto) {
         this.callers = callers;
         this.reads = reads;
         this.crypto = crypto;
     }
 
+    /** Đọc đúng một lần để phần hiển thị và bản mã lưu lúc chuẩn bị luôn là cùng một tài khoản. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<RefundBankAccountDetail> findDestination(String customerAccountCode) {

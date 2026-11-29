@@ -8,6 +8,8 @@ import com.carrental.booking.application.port.out.ReadBookingPort;
 import com.carrental.booking.domain.Booking;
 import com.carrental.booking.application.query.BookingPagePosition;
 import com.carrental.booking.application.view.BookingListItem;
+import com.carrental.booking.application.view.PendingDepositListItem;
+import com.carrental.shared.pagination.TimePagePosition;
 import com.carrental.shared.sql.SqlLoader;
 import com.carrental.shared.sql.SensitiveSql;
 import java.sql.Types;
@@ -30,6 +32,7 @@ class BookingReadAdapter implements ReadBookingPort {
     private final String forExpiry;
     private final String forReceipt;
     private final String expiredPending;
+    private final String pendingDeposits;
 
     /** Tải SQL một lần khi lắp bean. */
     BookingReadAdapter(NamedParameterJdbcTemplate jdbc, SqlLoader loader) {
@@ -41,6 +44,17 @@ class BookingReadAdapter implements ReadBookingPort {
         forExpiry = loader.load(BookingSqlPaths.FIND_FOR_EXPIRY);
         forReceipt = loader.load("sql/booking/lock_booking_for_receipt.sql");
         expiredPending = loader.load(BookingSqlPaths.FIND_EXPIRED_PENDING);
+        pendingDeposits = loader.load("sql/booking/search_pending_deposits.sql");
+    }
+
+    /** Chỉ đọc các trường đối soát trong schema booking. Áp giới hạn ngay trong PostgreSQL. */
+    @Override
+    public List<PendingDepositListItem> searchPendingDeposits(Instant asOf, TimePagePosition after, int fetchLimit) {
+        return jdbc.query(pendingDeposits, new MapSqlParameterSource()
+                .addValue("asOf", BookingJdbcValues.timestamp(asOf), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("afterTime", after == null ? null : BookingJdbcValues.timestamp(after.time()), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("afterCode", after == null ? null : after.code(), Types.VARCHAR)
+                .addValue("fetchLimit", fetchLimit, Types.INTEGER), BookingRowMappers.PENDING_DEPOSIT);
     }
 
     /** Đọc cho job, không kiểm CallerDirectory ngoài HTTP, không định giá lại. */

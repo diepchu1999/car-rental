@@ -23,6 +23,7 @@ class PaymentReceiptAuditService implements RecordPaymentReceiptAuditUseCase, Re
         writes.insertPaymentReceipt(Objects.requireNonNull(command, "command").event());
     }
 
+    /** BR-213/215: nhận transaction của payment để audit và bản ghi hoàn cùng commit. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordRefundCompletion(RefundCompletionAuditEvent event) {
