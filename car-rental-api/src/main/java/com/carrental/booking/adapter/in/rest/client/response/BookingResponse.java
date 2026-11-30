@@ -6,16 +6,37 @@ import com.carrental.booking.domain.BookingStatus;
 import com.carrental.shared.rental.DriveMode;
 import com.carrental.shared.rental.PickupMethod;
 import com.carrental.shared.rental.RentalType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
 /** Hợp đồng đơn cho khách: mã nghiệp vụ, khoản tiền và trạng thái; không lộ ID số hoặc cấu hình nội bộ. */
-public record BookingResponse(String code, String quoteCode, String vehicleCode, String branchCode,
-        Instant startAt, Instant endAt, RentalType rentalType, DriveMode driveMode, PickupMethod pickupMethod,
-        List<BookingLineResponse> lines, long rentalAmount, long insuranceFee, long totalAmount,
-        BigDecimal depositRatio, long deposit, long balance, BookingStatus status,
-        Instant holdExpiresAt, Instant createdAt, Instant statusChangedAt, DepositTransferResponse depositTransfer, DepositStatus depositStatus, Instant depositDeclaredAt) {
+public record BookingResponse(
+        String code,
+        String quoteCode,
+        String vehicleCode,
+        String branchCode,
+        Instant startAt,
+        Instant endAt,
+        RentalType rentalType,
+        DriveMode driveMode,
+        PickupMethod pickupMethod,
+        List<BookingLineResponse> lines,
+        long rentalAmount,
+        long insuranceFee,
+        long totalAmount,
+        BigDecimal depositRatio,
+        long deposit,
+        long balance,
+        BookingStatus status,
+        Instant holdExpiresAt,
+        Instant createdAt,
+        Instant statusChangedAt,
+        @Schema(nullable = true) DepositTransferResponse depositTransfer,
+        DepositStatus depositStatus,
+        @Schema(nullable = true) Instant depositDeclaredAt
+) {
     /** Không cho bên giữ danh sách nguồn thay đổi response đã tạo. */
     public BookingResponse { lines = List.copyOf(lines); }
 

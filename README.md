@@ -423,6 +423,31 @@ Không thêm `--volumes` nếu muốn giữ dữ liệu PostgreSQL và MinIO.
 8. Không bật **Store as project file** vì `.idea/` không được commit.
 9. Chạy lại bằng **Run** hoặc **Debug**.
 
+### Đặc tả OpenAPI ở local
+
+OpenAPI mặc định tắt. Để bật trong IntelliJ, điền `local` vào **Active profiles** của cấu hình Spring
+Boot hoặc thêm `--spring.profiles.active=local` vào **Program arguments** của cấu hình Application.
+Để bật từ terminal, sau khi nạp `.env` ở thư mục gốc, chạy trong `car-rental-api`:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Đặc tả JSON ở [localhost:8081/v3/api-docs](http://localhost:8081/v3/api-docs) khi dùng cổng local
+mặc định. Bỏ profile `local` và khởi động lại để tắt. Có thể dùng collection
+[Task 11 — OpenAPI](postman/task-11-frontend-foundation.postman_collection.json) để kiểm qua Postman.
+
+Bản đặc tả dùng để sinh kiểu frontend nằm tại `car-rental-api/openapi/openapi.json`. Sau khi đổi hợp
+đồng REST, bật Docker và dùng IntelliJ **Run Anything** với module `car-rental-api` để cập nhật bản này
+từ ứng dụng test:
+
+```
+mvn -Dtest=OpenApiContractIntegrationTest -Dopenapi.update=true test
+```
+
+Xem diff của đặc tả trước khi commit. Lượt kiểm thông thường tự so sánh đặc tả sinh từ code với file
+đã lưu và báo đường dẫn JSON bị lệch.
+
 ### Log
 
 Theo [security-guideline §3](car-rental-docs/vi/architecture/security-guideline.md#3-dữ-liệu-nhạy-cảm),

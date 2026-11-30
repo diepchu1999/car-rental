@@ -2,6 +2,7 @@ package com.carrental.search.adapter.in.rest.publicapi.response;
 
 import com.carrental.search.application.view.SearchBranchSummary;
 import com.carrental.search.application.view.SearchVehicleListItem;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Dữ liệu công khai BR-110/112/125/126: tiền thuê đúng khoảng, không ID, biển số hoặc sở hữu. */
 public record SearchVehicleResponse(String code, String make, String model, int seats,
@@ -15,6 +16,7 @@ public record SearchVehicleResponse(String code, String make, String model, int 
     }
 
     /** Thông tin nơi nhận xe theo BR-003/808; không trả khóa chính của chi nhánh. */
+    @Schema(name = "SearchBranchResponse")
     public record BranchResponse(String code, String name, String address) {
         /** Chuyển dữ liệu hiển thị chi nhánh, giữ nguyên tên và địa chỉ. */
         public static BranchResponse fromDomain(SearchBranchSummary branch) {

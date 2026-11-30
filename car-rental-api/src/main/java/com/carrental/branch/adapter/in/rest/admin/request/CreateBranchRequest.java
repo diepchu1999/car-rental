@@ -1,5 +1,7 @@
 package com.carrental.branch.adapter.in.rest.admin.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * Chứa dữ liệu JSON đầu vào của yêu cầu tạo chi nhánh.
  *
@@ -18,6 +20,7 @@ package com.carrental.branch.adapter.in.rest.admin.request;
  * @param name tên chi nhánh theo BR-808
  * @param address địa chỉ chi nhánh theo BR-808
  */
+@Schema(requiredProperties = {"latitude", "longitude", "name", "address"})
 public record CreateBranchRequest(
         Double latitude,
         Double longitude,

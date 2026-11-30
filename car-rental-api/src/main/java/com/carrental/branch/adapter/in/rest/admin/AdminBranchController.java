@@ -74,6 +74,10 @@ class AdminBranchController {
      * @param request dữ liệu JSON của yêu cầu tạo chi nhánh
      * @return HTTP 201, header Location và response thành công
      */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true,
+            headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location",
+                    description = "Đường dẫn tài nguyên vừa tạo"))
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<BranchResponse>> create(
             @RequestBody CreateBranchRequest request

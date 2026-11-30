@@ -74,6 +74,8 @@ class AdminDocumentController {
     }
 
     /** Mỗi POST tạo một lượt mở; ID truy vết lấy từ filter, không đọc lại header thô hoặc body. */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true)
     @PostMapping("/{documentCode}/view-sessions")
     ResponseEntity<ApiResponse<DocumentViewSessionResponse>> open(@PathVariable String documentCode,
             @RequestBody(required = false) OpenDocumentViewSessionRequest request) {

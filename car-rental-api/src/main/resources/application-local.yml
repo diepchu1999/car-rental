@@ -1,0 +1,9 @@
+# api-guideline §8a: chỉ sinh hợp đồng HTTP khi chạy local.
+springdoc:
+  enabled: true
+  api-docs:
+    enabled: true
+    version: openapi_3_1
+  paths-to-match: /api/v1/**
+  override-with-generic-response: false
+  writer-with-order-by-keys: true

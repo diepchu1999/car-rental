@@ -2,10 +2,12 @@ package com.carrental;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.List;
@@ -33,6 +35,18 @@ class CarRentalApplicationIntegrationTest {
 
     @Autowired
     private PostgreSQLContainer postgresContainer;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping requestMappings;
+
+    /** api-guideline §8a: mặc định MVC không đăng ký các endpoint đặc tả. */
+    @Test
+    void doesNotRegisterOpenApiEndpointsByDefault() {
+        assertThat(requestMappings.getHandlerMethods().keySet())
+                .flatExtracting(mapping -> mapping.getPatternValues())
+                .noneMatch(path -> path.startsWith("/v3/api-docs"));
+    }
 
     /**
      * Xác nhận ứng dụng, database và migration bảo vệ extension

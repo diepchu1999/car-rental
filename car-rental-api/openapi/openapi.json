@@ -1,0 +1,3886 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Car Rental API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/v1/admin/accounts/me" : {
+      "get" : {
+        "operationId" : "AdminAccountController_getCurrent",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCurrentAccountResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-account-controller" ]
+      }
+    },
+    "/api/v1/admin/accounts/{accountCode}/branch" : {
+      "put" : {
+        "operationId" : "AdminAccountController_assignBranch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignStaffBranchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffBranchAssignmentResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-account-controller" ]
+      }
+    },
+    "/api/v1/admin/bookings/pending-deposits" : {
+      "get" : {
+        "operationId" : "AdminPendingDepositsController_search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Cursor nhận từ nextCursor của trang trước",
+          "in" : "query",
+          "name" : "cursor",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCursorPageResponsePendingDepositResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-pending-deposits-controller" ]
+      }
+    },
+    "/api/v1/admin/bookings/{code}/receipts" : {
+      "post" : {
+        "operationId" : "AdminBookingReceiptController_record",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecordBookingReceiptRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBookingReceiptResponse"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-booking-receipt-controller" ]
+      }
+    },
+    "/api/v1/admin/branches" : {
+      "post" : {
+        "operationId" : "AdminBranchController_create",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateBranchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBranchResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "Location" : {
+                "description" : "Đường dẫn tài nguyên vừa tạo",
+                "style" : "simple"
+              },
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-branch-controller" ]
+      }
+    },
+    "/api/v1/admin/branches/{code}" : {
+      "get" : {
+        "operationId" : "AdminBranchController_get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBranchResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-branch-controller" ]
+      }
+    },
+    "/api/v1/admin/documents" : {
+      "get" : {
+        "operationId" : "AdminDocumentController_search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "offset",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePendingDocumentsResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-document-controller" ]
+      }
+    },
+    "/api/v1/admin/documents/{documentCode}/reject" : {
+      "post" : {
+        "operationId" : "AdminDocumentController_reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectDocumentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDocumentReviewResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-document-controller" ]
+      }
+    },
+    "/api/v1/admin/documents/{documentCode}/verify" : {
+      "post" : {
+        "operationId" : "AdminDocumentController_verify",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerifyDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDocumentReviewResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-document-controller" ]
+      }
+    },
+    "/api/v1/admin/documents/{documentCode}/view-sessions" : {
+      "post" : {
+        "operationId" : "AdminDocumentController_open",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpenDocumentViewSessionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDocumentViewSessionResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-document-controller" ]
+      }
+    },
+    "/api/v1/admin/refunds/pending" : {
+      "get" : {
+        "operationId" : "AdminPendingRefundsController_search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Cursor nhận từ nextCursor của trang trước",
+          "in" : "query",
+          "name" : "cursor",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCursorPageResponsePendingRefundResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-pending-refunds-controller" ]
+      }
+    },
+    "/api/v1/admin/refunds/{code}/completions" : {
+      "post" : {
+        "operationId" : "AdminRefundController_complete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompleteRefundRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRefundCompletionResponse"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-refund-controller" ]
+      }
+    },
+    "/api/v1/admin/refunds/{code}/destination-snapshots" : {
+      "post" : {
+        "operationId" : "AdminRefundController_prepare",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRefundDestinationResponse"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-refund-controller" ]
+      }
+    },
+    "/api/v1/admin/vehicles" : {
+      "post" : {
+        "operationId" : "AdminVehicleController_create",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateVehicleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVehicleResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "Location" : {
+                "description" : "Đường dẫn tài nguyên vừa tạo",
+                "style" : "simple"
+              },
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-vehicle-controller" ]
+      }
+    },
+    "/api/v1/admin/vehicles/{code}" : {
+      "get" : {
+        "operationId" : "AdminVehicleController_get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVehicleResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-vehicle-controller" ]
+      }
+    },
+    "/api/v1/admin/vehicles/{code}/approve" : {
+      "post" : {
+        "operationId" : "AdminVehicleController_approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVehicleResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-vehicle-controller" ]
+      }
+    },
+    "/api/v1/admin/vehicles/{code}/daily-rate" : {
+      "put" : {
+        "operationId" : "AdminVehicleController_changeDailyRate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeVehicleDailyRateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVehicleResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-vehicle-controller" ]
+      }
+    },
+    "/api/v1/admin/vehicles/{code}/submit-for-approval" : {
+      "post" : {
+        "operationId" : "AdminVehicleController_submitForApproval",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVehicleResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "admin-vehicle-controller" ]
+      }
+    },
+    "/api/v1/client/accounts/me" : {
+      "get" : {
+        "operationId" : "ClientAccountController_getCurrent",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCurrentAccountResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-account-controller" ]
+      }
+    },
+    "/api/v1/client/accounts/me/bank-account" : {
+      "get" : {
+        "operationId" : "ClientBankAccountController_get",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBankAccountResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-bank-account-controller" ]
+      },
+      "put" : {
+        "operationId" : "ClientBankAccountController_update",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateBankAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBankAccountResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-bank-account-controller" ]
+      }
+    },
+    "/api/v1/client/bookings" : {
+      "get" : {
+        "operationId" : "ClientBookingController_search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Cursor nhận từ nextCursor của trang trước",
+          "in" : "query",
+          "name" : "cursor",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSearchBookingsResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-booking-controller" ]
+      },
+      "post" : {
+        "operationId" : "ClientBookingController_create",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateBookingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBookingResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "Location" : {
+                "description" : "Đường dẫn tài nguyên vừa tạo",
+                "style" : "simple"
+              },
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-booking-controller" ]
+      }
+    },
+    "/api/v1/client/bookings/{code}" : {
+      "get" : {
+        "operationId" : "ClientBookingController_get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBookingResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-booking-controller" ]
+      }
+    },
+    "/api/v1/client/bookings/{code}/cancel" : {
+      "post" : {
+        "operationId" : "ClientBookingController_cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBookingResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-booking-controller" ]
+      }
+    },
+    "/api/v1/client/bookings/{code}/deposit-declarations" : {
+      "post" : {
+        "operationId" : "ClientBookingController_declareDeposit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBookingResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-booking-controller" ]
+      }
+    },
+    "/api/v1/client/document-uploads" : {
+      "post" : {
+        "operationId" : "ClientDocumentUploadController_create",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateDocumentUploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDocumentUploadResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-document-upload-controller" ]
+      }
+    },
+    "/api/v1/client/documents" : {
+      "get" : {
+        "operationId" : "ClientDocumentController_list",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListDocumentHeadResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-document-controller" ]
+      },
+      "post" : {
+        "operationId" : "ClientDocumentController_submit",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubmitDocumentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDocumentSubmissionResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-document-controller" ]
+      }
+    },
+    "/api/v1/client/documents/{documentCode}" : {
+      "get" : {
+        "operationId" : "ClientDocumentController_get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDocumentStatusResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-document-controller" ]
+      }
+    },
+    "/api/v1/client/quotes" : {
+      "post" : {
+        "operationId" : "ClientQuoteController_create",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateQuoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseQuoteResponse"
+                }
+              }
+            },
+            "description" : "Đã tạo",
+            "headers" : {
+              "Location" : {
+                "description" : "Đường dẫn tài nguyên vừa tạo",
+                "style" : "simple"
+              },
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-quote-controller" ]
+      }
+    },
+    "/api/v1/client/quotes/{code}" : {
+      "get" : {
+        "operationId" : "ClientQuoteController_get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "tags" : [ "client-quote-controller" ]
+      }
+    },
+    "/api/v1/public/vehicles" : {
+      "get" : {
+        "operationId" : "PublicVehicleSearchController_search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "latitude",
+          "required" : true,
+          "schema" : {
+            "type" : "number",
+            "maximum" : 90,
+            "minimum" : -90
+          }
+        }, {
+          "in" : "query",
+          "name" : "longitude",
+          "required" : true,
+          "schema" : {
+            "type" : "number",
+            "maximum" : 180,
+            "minimum" : -180
+          }
+        }, {
+          "in" : "query",
+          "name" : "startInclusive",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "endExclusive",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "rentalType",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "HOURLY", "DAILY", "MONTHLY" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "driveMode",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SELF_DRIVE", "WITH_DRIVER" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pickupMethod",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "DELIVERY" ]
+          }
+        }, {
+          "description" : "Bán kính tính theo km, mặc định và tối đa lấy từ cấu hình",
+          "in" : "query",
+          "name" : "radiusKm",
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "seats",
+          "schema" : {
+            "type" : "integer",
+            "enum" : [ "4", "5", "7", "16" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "transmission",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "MANUAL", "AUTOMATIC" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "fuelType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PETROL", "DIESEL", "ELECTRIC", "HYBRID" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "make",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "model",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "collateralFree",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minRentalAmount",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "maxRentalAmount",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEAREST", "PRICE_ASC", "RATING_DESC" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Cursor nhận từ nextCursor của trang trước",
+          "in" : "query",
+          "name" : "cursor",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Platform",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ios", "android", "web" ]
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Client-Version",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Request-Id",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSearchVehiclesResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "X-Request-Id" : {
+                "$ref" : "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "default" : {
+            "$ref" : "#/components/responses/ApiFailure"
+          }
+        },
+        "tags" : [ "public-vehicle-search-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "headers" : {
+      "X-Request-Id" : {
+        "description" : "Mã truy vết của yêu cầu",
+        "schema" : {
+          "type" : "string"
+        }
+      }
+    },
+    "responses" : {
+      "ApiFailure" : {
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ApiFailure"
+            }
+          }
+        },
+        "description" : "Lỗi API",
+        "headers" : {
+          "X-Request-Id" : {
+            "$ref" : "#/components/headers/X-Request-Id"
+          }
+        }
+      }
+    },
+    "schemas" : {
+      "ApiError" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiFailure" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "null"
+          },
+          "error" : {
+            "type" : "object",
+            "properties" : {
+              "code" : {
+                "$ref" : "#/components/schemas/ErrorCode"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "required" : [ "code", "message" ]
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ false ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseBankAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BankAccountResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseBookingReceiptResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BookingReceiptResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseBookingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BookingResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseBranchResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BranchResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseCurrentAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CurrentAccountResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseCursorPageResponsePendingDepositResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CursorPageResponsePendingDepositResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseCursorPageResponsePendingRefundResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CursorPageResponsePendingRefundResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseDocumentReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DocumentReviewResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseDocumentStatusResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DocumentStatusResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseDocumentSubmissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DocumentSubmissionResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseDocumentUploadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DocumentUploadResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseDocumentViewSessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DocumentViewSessionResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseListDocumentHeadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DocumentHeadResponse"
+            }
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponsePendingDocumentsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PendingDocumentsResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/QuoteResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseRefundCompletionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RefundCompletionResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseRefundDestinationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RefundDestinationResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseSearchBookingsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SearchBookingsResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseSearchVehiclesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SearchVehiclesResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseStaffBranchAssignmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffBranchAssignmentResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "ApiResponseVehicleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/VehicleResponse"
+          },
+          "error" : {
+            "type" : "null"
+          },
+          "success" : {
+            "type" : "boolean",
+            "enum" : [ true ]
+          }
+        },
+        "required" : [ "data", "error", "success" ]
+      },
+      "AssignStaffBranchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchCode" ]
+      },
+      "BankAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "bankCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BookingLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dailyRate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dayType" : {
+            "type" : "string"
+          },
+          "hours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "uplift" : {
+            "type" : "number"
+          }
+        }
+      },
+      "BookingListItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchCode" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "deposit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "holdExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED", "CANCELLED" ]
+          },
+          "totalAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vehicleCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BookingReceiptResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "bookingCode" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "BookingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchCode" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "deposit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "depositDeclaredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "depositRatio" : {
+            "type" : "number"
+          },
+          "depositStatus" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "DECLARED", "PAID" ]
+          },
+          "depositTransfer" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DepositTransferResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "driveMode" : {
+            "type" : "string",
+            "enum" : [ "SELF_DRIVE", "WITH_DRIVER" ]
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "holdExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "insuranceFee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BookingLineResponse"
+            }
+          },
+          "pickupMethod" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "DELIVERY" ]
+          },
+          "quoteCode" : {
+            "type" : "string"
+          },
+          "rentalAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rentalType" : {
+            "type" : "string",
+            "enum" : [ "HOURLY", "DAILY", "MONTHLY" ]
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED", "CANCELLED" ]
+          },
+          "statusChangedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "totalAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vehicleCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BranchResponse" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ChangeVehicleDailyRateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "dailyRate" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "dailyRate" ]
+      },
+      "CompleteRefundRequest" : {
+        "type" : "object",
+        "properties" : {
+          "destinationReference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "destinationReference" ]
+      },
+      "CreateBookingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "quoteCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "quoteCode" ]
+      },
+      "CreateBranchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "latitude", "longitude", "name" ]
+      },
+      "CreateDocumentUploadRequest" : {
+        "type" : "object",
+        "properties" : {
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "FRONT", "BACK" ]
+          }
+        },
+        "required" : [ "documentType", "side" ]
+      },
+      "CreateQuoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "driveMode" : {
+            "type" : "string",
+            "enum" : [ "SELF_DRIVE", "WITH_DRIVER" ]
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pickupMethod" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "DELIVERY" ]
+          },
+          "rentalType" : {
+            "type" : "string",
+            "enum" : [ "HOURLY", "DAILY", "MONTHLY" ]
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vehicleCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "driveMode", "endAt", "pickupMethod", "rentalType", "startAt", "vehicleCode" ]
+      },
+      "CreateVehicleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchCode" : {
+            "type" : "string"
+          },
+          "dailyRate" : {
+            "type" : [ "number", "null" ]
+          },
+          "fuelType" : {
+            "type" : "string",
+            "enum" : [ "PETROL", "DIESEL", "ELECTRIC", "HYBRID" ]
+          },
+          "inspectionExpiresOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "liabilityInsuranceExpiresOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "make" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "plateNumber" : {
+            "type" : "string"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "transmission" : {
+            "type" : "string",
+            "enum" : [ "MANUAL", "AUTOMATIC" ]
+          }
+        },
+        "required" : [ "branchCode", "fuelType", "make", "model", "plateNumber", "seats", "transmission" ]
+      },
+      "CurrentAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "branchCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "consentedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "phoneNumber" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "termsVersion" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "branchCode", "code", "consentedAt", "phoneNumber", "roles", "termsVersion" ]
+      },
+      "CursorPageResponsePendingDepositResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PendingDepositResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "hasMore", "items", "nextCursor" ]
+      },
+      "CursorPageResponsePendingRefundResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PendingRefundResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "hasMore", "items", "nextCursor" ]
+      },
+      "DepositTransferResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bankCode" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DocumentHeadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "activeVerifiedSubmission" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DocumentStatusResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "latestSubmission" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DocumentStatusResponse"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "DocumentReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "expiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "issuedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "rejectionCode" : {
+            "anyOf" : [ {
+              "type" : "string",
+              "enum" : [ "ILLEGIBLE", "MISSING_SIDE", "DATA_MISMATCH", "EXPIRED", "HOLDER_MISMATCH", "SUSPECTED_FORGERY" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rejectionNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED", "SUPERSEDED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "DocumentStatusResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "expiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "issuedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "rejectionCode" : {
+            "anyOf" : [ {
+              "type" : "string",
+              "enum" : [ "ILLEGIBLE", "MISSING_SIDE", "DATA_MISMATCH", "EXPIRED", "HOLDER_MISMATCH", "SUSPECTED_FORGERY" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rejectionNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED", "SUPERSEDED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "DocumentSubmissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "expiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "issuedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED", "SUPERSEDED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "DocumentUploadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "FRONT", "BACK" ]
+          },
+          "uploadUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DocumentViewImageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DocumentViewSessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "automaticOnly" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "backImage" : {
+            "$ref" : "#/components/schemas/DocumentViewImageResponse"
+          },
+          "birthDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "expiresOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "frontImage" : {
+            "$ref" : "#/components/schemas/DocumentViewImageResponse"
+          },
+          "fullName" : {
+            "type" : [ "string", "null" ]
+          },
+          "issuedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "licenseClass" : {
+            "type" : [ "string", "null" ]
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "rejectionCode" : {
+            "anyOf" : [ {
+              "type" : "string",
+              "enum" : [ "ILLEGIBLE", "MISSING_SIDE", "DATA_MISMATCH", "EXPIRED", "HOLDER_MISMATCH", "SUSPECTED_FORGERY" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rejectionNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "VERIFIED", "REJECTED", "SUPERSEDED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ErrorCode" : {
+        "type" : "string",
+        "enum" : [ "ACCESS_DENIED", "ACCOUNT_IDENTITY_CONFLICT", "ACCOUNT_IDENTITY_MISMATCH", "ACCOUNT_NOT_FOUND", "BANK_ACCOUNT_NOT_FOUND", "BANK_ACCOUNT_REQUIRED", "BOOKING_INVALID_STATUS_TRANSITION", "BOOKING_NOT_FOUND", "BOOKING_PENDING_PAYMENT_EXISTS", "BOOKING_WINDOW_VIOLATION", "BRANCH_MANAGER_ALREADY_ASSIGNED", "BRANCH_NOT_FOUND", "CONSENT_REQUIRED", "DEPOSIT_ALREADY_DECLARED", "DOCUMENT_IMAGE_INVALID", "DOCUMENT_IMAGE_TOO_LARGE", "DOCUMENT_NOT_FOUND", "DOCUMENT_REVIEW_CONFLICT", "DOCUMENT_UPLOAD_ALREADY_USED", "DOCUMENT_UPLOAD_NOT_FOUND", "DOCUMENT_UPLOAD_NOT_READY", "DRIVER_LICENSE_CLASS_NOT_SUPPORTED", "DRIVER_LICENSE_EXPIRES_BEFORE_TRIP_END", "DRIVER_LICENSE_NOT_SUITABLE_FOR_VEHICLE", "DRIVER_LICENSE_NOT_VERIFIED", "HOLD_EXPIRED", "HOLIDAY_CALENDAR_NOT_DECLARED", "IDEMPOTENCY_KEY_REUSED", "IDENTITY_CARD_ALREADY_REGISTERED", "IDENTITY_CARD_EXPIRES_BEFORE_TRIP_END", "IDENTITY_CARD_NOT_VERIFIED", "INTERNAL_ERROR", "INVALID_REQUEST", "OUTSIDE_BRANCH_HOURS", "PAYMENT_OVERRIDE_REASON_REQUIRED", "PAYMENT_TRANSACTION_ALREADY_RECORDED", "QUOTE_DRIVE_MODE_NOT_SUPPORTED", "QUOTE_EXPIRED", "QUOTE_NOT_FOUND", "QUOTE_PICKUP_METHOD_NOT_SUPPORTED", "QUOTE_RENTAL_TYPE_NOT_SUPPORTED", "REFUND_ALREADY_COMPLETED", "REFUND_NOT_FOUND", "RENTAL_DURATION_TOO_SHORT", "RESERVATION_INVALID_STATUS_TRANSITION", "RESERVATION_NOT_FOUND", "SEARCH_DRIVE_MODE_NOT_SUPPORTED", "SEARCH_PICKUP_METHOD_NOT_SUPPORTED", "SEARCH_RENTAL_TYPE_NOT_SUPPORTED", "SEARCH_SORT_NOT_SUPPORTED", "STAFF_BRANCH_REQUIRED", "STAFF_ROLE_MISMATCH", "STAFF_ROLE_NOT_BRANCH_SCOPED", "UNAUTHENTICATED", "VEHICLE_DAILY_RATE_REQUIRED", "VEHICLE_DOCUMENT_EXPIRED", "VEHICLE_DOCUMENT_MISSING", "VEHICLE_INVALID_DAILY_RATE", "VEHICLE_INVALID_SEATS", "VEHICLE_INVALID_STATUS_TRANSITION", "VEHICLE_NOT_AVAILABLE", "VEHICLE_NOT_FOUND", "VEHICLE_PLATE_ALREADY_EXISTS" ]
+      },
+      "OpenDocumentViewSessionRequest" : { },
+      "PendingDepositResponse" : {
+        "type" : "object",
+        "properties" : {
+          "branchCode" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "deposit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "depositDeclaredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "depositStatus" : {
+            "type" : "string"
+          },
+          "holdExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PendingDocumentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PendingDocumentsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PendingDocumentResponse"
+            }
+          }
+        }
+      },
+      "PendingRefundResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "bookingCode" : {
+            "type" : "string"
+          },
+          "branchCode" : {
+            "type" : "string"
+          },
+          "calendarIncomplete" : {
+            "type" : "boolean"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dueAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QuoteLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dailyRate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dayType" : {
+            "type" : "string",
+            "enum" : [ "WEEKDAY", "WEEKEND", "HOLIDAY" ]
+          },
+          "hours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "DAY_BLOCK", "REMAINDER_HOURS", "HOURLY_PACKAGE", "OVERAGE_HOURS" ]
+          },
+          "uplift" : {
+            "type" : "number"
+          }
+        }
+      },
+      "QuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "driveMode" : {
+            "type" : "string",
+            "enum" : [ "SELF_DRIVE", "WITH_DRIVER" ]
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "insuranceFee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuoteLineResponse"
+            }
+          },
+          "pickupMethod" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "DELIVERY" ]
+          },
+          "rentalAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rentalType" : {
+            "type" : "string",
+            "enum" : [ "HOURLY", "DAILY", "MONTHLY" ]
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "totalAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vehicleCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RecordBookingReceiptRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "bankTransactionReference" : {
+            "type" : "string"
+          },
+          "overrideReason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "amount", "bankTransactionReference" ]
+      },
+      "RefundCompletionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "refundCode" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RefundDestinationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "bankCode" : {
+            "type" : "string"
+          },
+          "destinationReference" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "refundCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RejectDocumentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "rejectionCode" : {
+            "type" : "string",
+            "enum" : [ "ILLEGIBLE", "MISSING_SIDE", "DATA_MISMATCH", "EXPIRED", "HOLDER_MISMATCH", "SUSPECTED_FORGERY" ]
+          },
+          "rejectionNote" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "rejectionCode" ]
+      },
+      "SearchBookingsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BookingListItemResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "hasMore", "items", "nextCursor" ]
+      },
+      "SearchBranchResponse" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SearchVehicleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "branch" : {
+            "$ref" : "#/components/schemas/SearchBranchResponse"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "collateralFree" : {
+            "type" : "boolean"
+          },
+          "distanceMeters" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fuelType" : {
+            "type" : "string"
+          },
+          "make" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "rentalAmount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "transmission" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SearchVehiclesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SearchVehicleResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "StaffBranchAssignmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accountCode" : {
+            "type" : "string"
+          },
+          "assignedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "branchCode" : {
+            "type" : "string"
+          },
+          "staffRole" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SubmitDocumentRequest" : {
+        "type" : "object",
+        "description" : "CCCD cần fullName và birthDate. GPLX cần licenseClass, automaticOnly và issuedOn.",
+        "properties" : {
+          "automaticOnly" : {
+            "type" : "boolean"
+          },
+          "backUploadCode" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "type" : "string"
+          },
+          "documentType" : {
+            "type" : "string",
+            "enum" : [ "IDENTITY_CARD", "DRIVER_LICENSE" ]
+          },
+          "expiresOn" : {
+            "type" : "string"
+          },
+          "frontUploadCode" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "issuedOn" : {
+            "type" : "string"
+          },
+          "licenseClass" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "backUploadCode", "documentType", "expiresOn", "frontUploadCode", "number" ]
+      },
+      "UpdateBankAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "bankCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountHolder", "accountNumber", "bankCode" ]
+      },
+      "VehicleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "branchCode" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "dailyRate" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "fuelType" : {
+            "type" : "string",
+            "enum" : [ "PETROL", "DIESEL", "ELECTRIC", "HYBRID" ]
+          },
+          "inspectionExpiresOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "liabilityInsuranceExpiresOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "make" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "ownershipType" : {
+            "type" : "string",
+            "enum" : [ "COMPANY", "PARTNER" ]
+          },
+          "plateNumber" : {
+            "type" : "string"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "ACTIVE", "INACTIVE", "REJECTED", "RETIRED" ]
+          },
+          "transmission" : {
+            "type" : "string",
+            "enum" : [ "MANUAL", "AUTOMATIC" ]
+          }
+        }
+      },
+      "VerifyDocumentRequest" : { }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

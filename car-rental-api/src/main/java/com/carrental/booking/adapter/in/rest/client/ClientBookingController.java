@@ -15,6 +15,10 @@ import com.carrental.booking.application.port.in.SearchBookingsUseCase;
 import com.carrental.booking.application.query.GetBookingQuery;
 import com.carrental.shared.api.ApiResponse;
 import java.net.URI;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -42,6 +46,10 @@ class ClientBookingController {
     }
 
     /** Tạo hoặc phát lại kết quả ban đầu, cùng 201 và Location theo api-guideline §5. */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true,
+            headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location",
+                    description = "Đường dẫn tài nguyên vừa tạo"))
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<BookingResponse>> create(@RequestBody CreateBookingRequest request,
             @RequestHeader("Idempotency-Key") String key) {
@@ -70,8 +78,16 @@ class ClientBookingController {
     }
 
     /** BR-122: trả trang đơn riêng từ snapshot; chủ và vị trí trang được kiểm trong use case. */
+    @Parameters({
+            @Parameter(name = "limit", in = ParameterIn.QUERY,
+                    schema = @Schema(type = "integer", minimum = "1", maximum = "100", defaultValue = "20")),
+            @Parameter(name = "cursor", in = ParameterIn.QUERY,
+                    description = "Cursor nhận từ nextCursor của trang trước",
+                    schema = @Schema(type = "string"))
+    })
     @GetMapping
-    public ApiResponse<SearchBookingsResponse> search(@RequestParam MultiValueMap<String, String> parameters) {
+    public ApiResponse<SearchBookingsResponse> search(
+            @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> parameters) {
         return ApiResponse.success(SearchBookingsResponse.fromDomain(
                 search.search(SearchBookingsParameters.toQuery(parameters))));
     }

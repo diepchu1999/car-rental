@@ -36,6 +36,8 @@ class ClientDocumentController {
     }
 
     /** Trả 201 sau commit, không cache; kèm ngày cấp GPLX để chủ kiểm lại dữ liệu đã nộp. */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true)
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ApiResponse<DocumentSubmissionResponse>> submit(@RequestBody SubmitDocumentRequest request) {
         var result = submissions.submit(SubmitDocumentCommand.from(request.documentType(), request.number(),

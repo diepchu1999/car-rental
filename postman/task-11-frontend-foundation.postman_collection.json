@@ -1,0 +1,71 @@
+{
+  "info": {
+    "name": "Car Rental - Task 11 - OpenAPI",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Part 1 - OpenAPI with local profile",
+      "item": [
+        {
+          "name": "01 - Read generated OpenAPI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and OpenAPI 3.1', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().openapi).to.match(/^3\\.1\\./); });",
+                  "pm.test('Client and admin account operations are present', () => { const spec = pm.response.json(); pm.expect(spec.paths['/api/v1/client/accounts/me']).to.have.property('get'); pm.expect(spec.paths['/api/v1/admin/accounts/me']).to.have.property('get'); });",
+                  "pm.test('ErrorCode enum is present', () => pm.expect(pm.response.json().components.schemas.ErrorCode.enum).to.include('ACCESS_DENIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Client-Platform", "value": "web" },
+              { "key": "X-Client-Version", "value": "0.0.1" }
+            ],
+            "url": "{{baseUrl}}/v3/api-docs",
+            "description": "Kiểm endpoint trả đặc tả khi có profile local (api-guideline §8a)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Part 1 - OpenAPI with default profile",
+      "item": [
+        {
+          "name": "01 - Reject access to OpenAPI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401 from the default security chain', () => pm.response.to.have.status(401));",
+                  "pm.test('UNAUTHENTICATED envelope', () => { const body = pm.response.json(); pm.expect(body.success).to.eql(false); pm.expect(body.error.code).to.eql('UNAUTHENTICATED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Client-Platform", "value": "web" },
+              { "key": "X-Client-Version", "value": "0.0.1" }
+            ],
+            "url": "{{baseUrl}}/v3/api-docs",
+            "description": "Kiểm đường dẫn bị chặn khi chạy mặc định (api-guideline §8a). Integration test kiểm thêm rằng MVC không đăng ký endpoint."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.carrental.shared.api;
 
 import com.carrental.shared.pagination.CursorPage;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.function.Function;
 
@@ -12,7 +13,8 @@ import java.util.function.Function;
  * @param nextCursor cursor của trang kế tiếp, hoặc {@code null} khi hết dữ liệu
  * @param hasMore có thể đọc trang kế tiếp tại lần truy vấn vừa xong
  */
-public record CursorPageResponse<T>(List<T> items, String nextCursor, boolean hasMore) {
+@Schema(requiredProperties = {"items", "nextCursor", "hasMore"})
+public record CursorPageResponse<T>(List<T> items, @Schema(nullable = true) String nextCursor, boolean hasMore) {
     /** Giữ nguyên danh sách đã ánh xạ cho tới khi serialize. */
     public CursorPageResponse { items = List.copyOf(items); }
 
