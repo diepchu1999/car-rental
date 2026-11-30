@@ -44,6 +44,53 @@ Lấy token bằng Authorization Code + PKCE: khách dùng `customer-web` hoặc
 nhân viên dùng `admin-web` với mật khẩu và OTP. Không truyền token qua query, form hoặc cookie.
 Áp dụng [X-Request-Id](http-headers.md); Security thêm `Cache-Control` có `no-store`.
 
+## Tài khoản ngân hàng của khách — BR-214
+
+| Method | Endpoint | Quyền | Kết quả |
+|---|---|---|---|
+| GET | `/api/v1/client/accounts/me/bank-account` | CUSTOMER đã consent, chính mình | 200; chưa đăng ký: 404 `BANK_ACCOUNT_NOT_FOUND` |
+| PUT | `/api/v1/client/accounts/me/bank-account` | CUSTOMER đã consent, chính mình | 200 cho cả đăng ký và thay thế |
+
+PUT là thay thế toàn bộ thông tin, không ghi nhận một khoản tiền và không yêu cầu `Idempotency-Key`.
+Request (chỉ dữ liệu giả local):
+
+```json
+{
+  "bankCode": "LOCAL-TEST-BANK",
+  "accountNumber": "0000123456789",
+  "accountHolder": "LOCAL TEST CUSTOMER"
+}
+```
+
+Cả ba trường là chuỗi bắt buộc, không rỗng/toàn khoảng trắng, không ký tự điều khiển;
+giới hạn kỹ thuật 256 ký tự UTF-16 mỗi trường. Giữ nguyên nội dung, kể cả số 0 đầu;
+không suy tài khoản là số nguyên, không kiểm tài khoản tồn tại hay tên chủ khớp tại ngân hàng.
+Sai/thiếu trường trả 400 `INVALID_REQUEST`, không thay dữ liệu đã lưu.
+
+GET và PUT trả cùng dạng:
+
+```json
+{
+  "success": true,
+  "data": {
+    "bankCode": "LOCAL-TEST-BANK",
+    "accountNumber": "0000123456789",
+    "accountHolder": "LOCAL TEST CUSTOMER"
+  },
+  "error": null
+}
+```
+
+Chủ lấy từ danh tính đăng nhập, không có tham số chọn chủ. `accountCode` trong query/header không
+thay đổi phạm vi. Thiếu token: 401 `UNAUTHENTICATED`; vai không có CUSTOMER: 403 `ACCESS_DENIED`;
+thiếu consent: 403 `CONSENT_REQUIRED`. ADMIN không được dùng vai ADMIN để đọc ngân hàng khách qua API này.
+Response có `Cache-Control: no-store`, `X-Request-Id`; không trả ID số, nonce hoặc ciphertext.
+CSDL mã hoá cả ba trường bằng AES-256-GCM với khoá riêng và AAD gắn với tài khoản.
+Không log nội dung, kể cả tham số SQL và lỗi JDBC khi bật `sql-log`.
+
+Collection: `postman/task-10-payment.postman_collection.json`, thư mục **Part 1 - Customer bank account (BR-214)**.
+Chạy A → B → C → D → E theo mô tả từng folder, dùng tài khoản thử và giữ biến giữa các lượt Runner.
+
 ## GET /accounts/me — response
 
 Ví dụ minh hoạ với dữ liệu giả của khách:

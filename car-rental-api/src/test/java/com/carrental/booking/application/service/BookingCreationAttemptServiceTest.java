@@ -21,7 +21,8 @@ class BookingCreationAttemptServiceTest {
     private final AvailabilityDirectory availability = mock(AvailabilityDirectory.class);
     private final WriteBookingPort writes = mock(WriteBookingPort.class);
     private final ReadBookingPort reads = mock(ReadBookingPort.class);
-    private final BookingCreationAttemptService service = new BookingCreationAttemptService(availability, writes, reads);
+    private final com.carrental.payment.api.DepositPaymentDirectory payment = mock(com.carrental.payment.api.DepositPaymentDirectory.class);
+    private final BookingCreationAttemptService service = new BookingCreationAttemptService(availability, writes, reads, payment);
     private final CreateBookingAttemptCommand command = new CreateBookingAttemptCommand("DT-2611-TEST01",
             quote("TEST01", "TK-OWNER1", "XE-TEST01"), new VehicleRef(42, "XE-TEST01", "CN-TEST01", 4, "AUTOMATIC"),
             price(), terms(), CREATED);
@@ -29,6 +30,8 @@ class BookingCreationAttemptServiceTest {
     /** Hạn cố ý 37 phút để phát hiện service tự đặt lại một giờ thay cho giá trị availability trả ra. */
     @BeforeEach
     void setUp() {
+        var terms = paymentTerms();
+        when(payment.getTerms()).thenReturn(new com.carrental.payment.api.DepositPaymentTermsRef(terms.bankCode(), terms.accountNumber(), terms.accountHolder(), terms.declaredHoldDuration()));
         when(availability.hold(anyLong(), any(), any(), any()))
                 .thenReturn(new ReservationRef(51, "KL-TEST01", CREATED.plusSeconds(2220)));
         when(writes.insert(any())).thenReturn(true);

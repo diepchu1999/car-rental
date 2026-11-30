@@ -1,5 +1,6 @@
 -- Chủ nằm trong điều kiện SQL; không lọc trạng thái/hạn để phục vụ phát lại (BR-122).
 SELECT id,
+       company_bank_code, company_account_number, company_account_holder, declared_hold_duration_seconds,
        code,
        customer_account_code,
        quote_code,
@@ -27,7 +28,7 @@ SELECT id,
        branch_closes_at,
        minimum_advance_seconds,
        maximum_advance_months,
-       hold_expires_at,
+       hold_expires_at, initial_hold_expires_at, deposit_declared_at,
        status,
        created_at,
        status_changed_at

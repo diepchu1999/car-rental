@@ -8,6 +8,7 @@ import com.carrental.booking.application.port.in.ExpireBookingHoldUseCase;
 import com.carrental.booking.application.port.out.ReadBookingPort;
 import com.carrental.booking.application.port.out.WriteBookingPort;
 import com.carrental.booking.application.view.ExpiredBookingHold;
+import com.carrental.payment.api.RefundDueDirectory;
 import com.carrental.shared.logging.LogEventCapture;
 import java.time.Clock;
 import java.util.List;
@@ -81,14 +82,15 @@ class BookingHoldExpiryServiceTest {
         var reads = mock(ReadBookingPort.class);
         var writes = mock(WriteBookingPort.class);
         var availability = mock(AvailabilityDirectory.class);
-        var service = new BookingHoldExpiryService(reads, writes, availability);
+        var refunds = mock(RefundDueDirectory.class);
+        var service = new BookingHoldExpiryService(reads, writes, refunds, availability);
         var b = booking();
         when(reads.loadForExpiry(b.code())).thenReturn(Optional.of(b));
         assertFalse(service.expire(new ExpireBookingHoldCommand(b.code(), b.reservationCode(), CREATED)));
         assertFalse(service.expire(new ExpireBookingHoldCommand(b.code(), b.reservationCode(), b.holdExpiresAt())));
         when(reads.loadForExpiry(b.code())).thenReturn(Optional.of(b.cancel(b.holdExpiresAt().plusSeconds(1))));
         assertFalse(service.expire(new ExpireBookingHoldCommand(b.code(), b.reservationCode(), b.holdExpiresAt())));
-        verifyNoInteractions(availability);
+        verifyNoInteractions(refunds, availability);
     }
 
     /** Thiếu liên kết đúng thì lỗi trước ghi; không huỷ đơn của hold khác. */
@@ -98,9 +100,10 @@ class BookingHoldExpiryServiceTest {
         var writes = mock(WriteBookingPort.class);
         var availability = mock(AvailabilityDirectory.class);
         when(reads.loadForExpiry(booking().code())).thenReturn(Optional.of(booking()));
-        assertThrows(IllegalStateException.class, () -> new BookingHoldExpiryService(reads, writes, availability)
+        var refunds = mock(RefundDueDirectory.class);
+        assertThrows(IllegalStateException.class, () -> new BookingHoldExpiryService(reads, writes, refunds, availability)
                 .expire(new ExpireBookingHoldCommand(booking().code(), "KL-OTHER1", booking().holdExpiresAt())));
-        verifyNoInteractions(writes, availability);
+        verifyNoInteractions(writes, refunds, availability);
     }
 
     /** Kết quả availability không đủ điều kiện phải ném lỗi để rollback booking, hai kết quả nhả được chấp nhận. */
@@ -114,12 +117,14 @@ class BookingHoldExpiryServiceTest {
         when(reads.loadForExpiry(b.code())).thenReturn(Optional.of(b));
         when(writes.cancelExpiredPending(any())).thenReturn(true);
         when(availability.expireHold(b.reservationCode(), b.holdExpiresAt())).thenReturn(result);
-        var service = new BookingHoldExpiryService(reads, writes, availability);
+        var refunds = mock(RefundDueDirectory.class);
+        var service = new BookingHoldExpiryService(reads, writes, refunds, availability);
         var command = new ExpireBookingHoldCommand(b.code(), b.reservationCode(), b.holdExpiresAt());
         if (result == HoldExpiryResult.NOT_ELIGIBLE) assertThrows(IllegalStateException.class, () -> service.expire(command));
         else assertTrue(service.expire(command));
-        var order = inOrder(writes, availability);
+        var order = inOrder(writes, refunds, availability);
         order.verify(writes).cancelExpiredPending(b.expire(b.holdExpiresAt()).orElseThrow());
+        order.verify(refunds).refundCancellation(b.code(), b.customerAccountCode(), b.branchCode(), "HOLD_EXPIRY", b.holdExpiresAt());
         order.verify(availability).expireHold(b.reservationCode(), b.holdExpiresAt());
     }
 }

@@ -147,6 +147,9 @@ Các cổng chính:
 | Module cần | Module cung cấp | Qua |
 |---|---|---|
 | `booking` kiểm tra xe và lấy loại sở hữu | `vehicle` | `VehicleDirectory` → `VehicleRef` |
+| `booking` ghi khoản đã nhận, khoản phải hoàn, xác nhận cọc | `payment` | `payment.api` — sổ tiền chỉ ghi thêm; `booking` điều phối trong một transaction: ghi khoản → đơn `CONFIRMED` → `availability.confirm` (ADR-0011, Task 10) |
+| `payment` tính ngày làm việc cho hạn hoàn tiền | `pricing` | cổng đọc lịch lễ tối thiểu trong `pricing.api` — **tạm**; khi có module `config`, chuyển sang `config.api` (lịch lễ thuộc `config`, §1) |
+| `booking` kéo dài giữ chỗ khi khách báo đã chuyển cọc | `availability` | cổng gia hạn giữ chỗ một lần (BR-238) — ghi bảng có ràng buộc loại trừ |
 | `booking` giữ chỗ | `availability` | `AvailabilityDirectory.hold(...)` — trả cả hạn đã lưu; đơn chép đúng hạn này |
 | `booking` hết hạn giữ chỗ, khách huỷ đơn chờ | `availability` | `findExpiredHolds(...)`, `expireHold(...)`, `release(...)` — **job hết hạn ở `booking`**, mỗi dòng một transaction: huỷ đơn và nhả chỗ cùng commit (từ Task 9) |
 | `search` lọc xe đang bận | `availability` | `AvailabilityDirectory.findBusyVehicleIds(...)` |

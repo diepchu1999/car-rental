@@ -124,8 +124,13 @@ Tiêu chí (Tech Owner duyệt 11/10/2026):
 
 | Loại task | Model · mức suy luận |
 |---|---|
-| Chạm tài nguyên tranh chấp hoặc tiền — giữ chỗ, xác nhận đơn, đổi xe giữ cọc, thanh toán, hạn mức mã giảm giá, phân công người | Mạnh nhất (hiện là **Astra**) · `high` |
+| Chạm tài nguyên tranh chấp hoặc tiền — giữ chỗ, xác nhận đơn, đổi xe giữ cọc, thanh toán, hạn mức mã giảm giá, phân công người | Model chính (hiện là **Sol** mới nhất) · `high` |
 | Task thường — module mới không tranh chấp, đọc nhiều, tính toán thuần | Model chính (hiện là **Sol** mới nhất) · `high` |
+
+**Từ 29/11/2026 mặc định Sol cho mọi task** (Tech Owner chốt, để đỡ tốn token). Căn cứ: Task 10 `payment` — task
+tiền nặng nhất tới nay — chạy Sol 6.2 `high`, review 0 lỗi thật. Review vòng 2 là chốt chặn: loại task nào Sol để
+lọt lỗi ranh giới, quy tắc hay tranh chấp thì đề xuất quay lại Astra cho loại đó. Bảng bên dưới ghi Astra ở các
+dòng tranh chấp/tiền là theo tiêu chí cũ — **đọc là Sol `high`**.
 | Việc nhỏ Tech Owner gõ bằng `$task` — sửa lỗi, đổi tên, cập nhật collection | Model chính · `medium` |
 
 Không dùng mức `low` cho prompt task: prompt dài, nhiều ràng buộc đan nhau (BR, R1–R12, ADR), mức thấp

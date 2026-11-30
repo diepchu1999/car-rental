@@ -1,5 +1,7 @@
 package com.carrental.booking.adapter.in.rest.client;
 
+import com.carrental.booking.application.command.DeclareDepositCommand;
+import com.carrental.booking.application.port.in.DeclareDepositUseCase;
 import com.carrental.booking.adapter.in.rest.client.request.CreateBookingRequest;
 import com.carrental.booking.adapter.in.rest.client.response.BookingResponse;
 import com.carrental.booking.adapter.in.rest.client.response.SearchBookingsResponse;
@@ -27,10 +29,12 @@ class ClientBookingController {
     private final GetBookingUseCase get;
     private final SearchBookingsUseCase search;
     private final CancelBookingUseCase cancel;
+    private final DeclareDepositUseCase declarations;
 
     /** Chỉ nhận port/in, không gọi JDBC hoặc module khác ở biên HTTP. */
     ClientBookingController(CreateBookingUseCase create, GetBookingUseCase get, SearchBookingsUseCase search,
-            CancelBookingUseCase cancel) {
+            CancelBookingUseCase cancel, DeclareDepositUseCase declarations) {
+        this.declarations = declarations;
         this.create = create;
         this.get = get;
         this.search = search;
@@ -56,6 +60,13 @@ class ClientBookingController {
     @PostMapping("/{code}/cancel")
     public ApiResponse<BookingResponse> cancel(@PathVariable("code") String code) {
         return ApiResponse.success(BookingResponse.fromDomain(cancel.cancel(CancelBookingCommand.from(code))));
+    }
+
+    /** BR-214/238: không nhận số tiền; khai báo không phải xác nhận kế toán. */
+    @PostMapping("/{code}/deposit-declarations")
+    public ApiResponse<BookingResponse> declareDeposit(@PathVariable("code") String code) {
+        return ApiResponse.success(BookingResponse.fromDomain(declarations.declare(
+                DeclareDepositCommand.from(code))));
     }
 
     /** BR-122: trả trang đơn riêng từ snapshot; chủ và vị trí trang được kiểm trong use case. */

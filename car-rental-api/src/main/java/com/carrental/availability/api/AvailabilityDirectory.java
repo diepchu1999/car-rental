@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -25,6 +26,15 @@ import java.util.Set;
  * Module khác chỉ cần import các kiểu trong availability.api.
  */
 public interface AvailabilityDirectory {
+
+    /**
+     * BR-238: gia hạn RENTAL/HELD còn hạn đúng một lần, tới declaredAt + frozenDuration.
+     * Bên gọi cấp thời điểm báo từ đồng hồ hệ thống và duration đã đóng băng, không nhận từ khách.
+     * Trả hạn lưu trong CSDL; rỗng nếu hết hạn/đã gia hạn/sai trạng thái, thiếu mã báo RESERVATION_NOT_FOUND.
+     * Bên điều phối khoá đơn trước, gọi cổng này rồi chép nguyên hạn vào đơn trong cùng transaction;
+     * chưa được trả thành công cho HTTP trước khi transaction ngoài commit.
+     */
+    Optional<Instant> extendHold(String reservationCode, Instant declaredAt, Duration frozenDuration);
 
     /** BR-103: đọc ứng viên HELD tới hạn, không nhả chỗ; mốc do job nội bộ cấp, không phải TTL. */
     List<ExpiredHoldRef> findExpiredHolds(Instant expiredAt);
@@ -101,6 +111,9 @@ public interface AvailabilityDirectory {
      *                         hoặc có xung đột cập nhật đồng thời
      */
     void confirm(String reservationCode);
+
+    /** BR-104/239: dùng mốc khoản thu do máy chủ ghi khi đang giữ khoá đơn, cùng transaction với đơn. */
+    void confirm(String reservationCode, Instant recordedAt);
 
     /**
      * Chuyển HELD hoặc CONFIRMED sang RELEASED theo BR-103, BR-304.

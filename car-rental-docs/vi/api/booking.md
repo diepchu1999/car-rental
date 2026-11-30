@@ -23,6 +23,7 @@ Gửi `Authorization: Bearer <access-token>`, `X-Client-Platform`, `X-Client-Ver
 | POST | `/api/v1/client/bookings` | 201, Location theo mã đơn; phát lại cũng 201 |
 | GET | `/api/v1/client/bookings/{code}` | 200, trạng thái hiện tại và snapshot đã lưu |
 | GET | `/api/v1/client/bookings` | 200, trang đơn riêng của khách theo cursor |
+| POST | `/api/v1/client/bookings/{code}/deposit-declarations` | 200, cọc DECLARED và hạn giữ chỗ hiện tại |
 | POST | `/api/v1/client/bookings/{code}/cancel` | 200, đơn CANCELLED với snapshot giữ nguyên |
 
 Mã `DT-<yymm>-<6>` dùng tháng tạo theo giờ Việt Nam. Không đưa ID số lên URL hoặc response.
@@ -90,9 +91,18 @@ Response 201, `Location: /api/v1/client/bookings/DT-2611-9M2Q4A`:
     "deposit": 330000,
     "balance": 770000,
     "status": "PENDING_PAYMENT",
+    "depositStatus": "PENDING",
+    "depositDeclaredAt": null,
     "holdExpiresAt": "2026-11-10T04:00:00Z",
     "createdAt": "2026-11-10T03:00:00Z",
-    "statusChangedAt": "2026-11-10T03:00:00Z"
+    "statusChangedAt": "2026-11-10T03:00:00Z",
+    "depositTransfer": {
+      "bankCode": "LOCAL-TEST-BANK",
+      "accountNumber": "0000123456",
+      "accountHolder": "LOCAL TEST COMPANY",
+      "amount": 330000,
+      "content": "DT-2611-9M2Q4A"
+    }
   },
   "error": null
 }
@@ -103,11 +113,69 @@ Ví dụ dùng bảo hiểm local thử 100.000 VND/ngày và giữ chỗ một 
 Tiền là nguyên VND, tỷ lệ dạng `0.3 = 30%`. `startAt`/`endAt` là giờ nhận/trả thực tế, không chứa đệm.
 Không trả chủ nội bộ, mã khoá lịch, tham số cấu hình hoặc ID CSDL. Không điền km/phí trả trễ/nhiên liệu giả.
 
+`depositTransfer` (BR-240) là hướng dẫn chuyển cọc: mã ngân hàng, số tài khoản công ty (chuỗi, giữ số 0 đầu),
+tên chủ tài khoản, `amount` bằng `deposit`, `content` bằng mã đơn. Ví dụ trên dùng tài khoản **giả local**.
+Tài khoản công ty được đóng băng lúc tạo đơn (ADR-0014); GET, huỷ và phát lại cùng Idempotency-Key giữ nguyên
+bản sao dù cấu hình hiện tại đã đổi. Client không được quyết định tài khoản nhận, số tiền hoặc nội dung chuyển.
+Đơn cũ trước khi có bản sao thanh toán trả `depositTransfer: null`; vẫn đọc/huỷ được, không backfill dữ liệu giả.
+Đơn đã huỷ vẫn trả thông tin lịch sử, không phải yêu cầu khách chuyển tiền. Việc đọc hướng dẫn không xác nhận
+đã nhận cọc. Thời lượng giữ thêm BR-238 được lưu nội bộ, không trả thành cấu hình trong response này.
+
+## Khách báo đã chuyển cọc
+
+`POST /api/v1/client/bookings/{code}/deposit-declarations`, không cần body. BR-214/238:
+chỉ chủ có vai CUSTOMER và consent hợp lệ; phải có tài khoản ngân hàng đã đăng ký.
+Đơn phải `PENDING_PAYMENT`, còn hạn (`thời điểm báo < holdExpiresAt`), chưa từng báo và có bản sao
+điều kiện thanh toán. Đơn cũ thiếu `depositTransfer` vẫn chỉ đọc/huỷ, không điền dữ liệu giả.
+
+Thành công HTTP 200 trả cấu trúc chi tiết đơn: `status` vẫn `PENDING_PAYMENT`,
+`depositStatus = DECLARED`, `depositDeclaredAt` là thời điểm hệ thống ghi nhận.
+`holdExpiresAt = depositDeclaredAt + thời lượng đã đóng băng lúc tạo đơn` (mặc định 12 giờ).
+Dấu khai báo và hạn ở booking/availability cùng commit hoặc cùng rollback.
+Đây là **lời khai của khách**, không phải xác nhận kế toán: không ghi khoản tiền đã nhận.
+Không nhận số tiền, thời điểm báo hoặc thời lượng do client tự chọn.
+
+- Thiếu ngân hàng: `422 BANK_ACCOUNT_REQUIRED`; đăng ký qua [API tài khoản](identity.md) rồi thử lại.
+- Báo lần hai: `409 DEPOSIT_ALREADY_DECLARED`; không gia hạn lần nữa.
+- Đúng hoặc sau hạn, trong khi đơn vẫn chờ: `422 HOLD_EXPIRED`.
+- Đơn không còn chờ hoặc đơn cũ thiếu điều kiện thanh toán: `422 BOOKING_INVALID_STATUS_TRANSITION`.
+- Sai chủ/mã không tồn tại: `404 BOOKING_NOT_FOUND`; thiếu token `401`, vai không có CUSTOMER `403 ACCESS_DENIED`.
+
+Thao tác này không ghi nhận tiền và không dùng `Idempotency-Key`; gửi lại là lần báo thứ hai.
+Nếu mất response, GET đơn để đọc dấu khai báo hiện tại. Phát lại **yêu cầu tạo đơn** với key còn hạn
+vẫn trả kết quả tạo ban đầu: `PENDING`, `depositDeclaredAt: null` và hạn giữ chỗ ban đầu.
+GET/huỷ trả hạn hiện tại; huỷ hoặc hết hạn không xoá dấu khai báo đã lưu.
+
+Trong collection payment, chạy `Part 3.2` theo thứ tự A (ADMIN), B (CUSTOMER đủ giấy tờ),
+C (CUSTOMER khác), D (BRANCH_STAFF). Chạy mỗi folder từ request 01 bằng Runner.
+B giữ nguyên ngân hàng đã có; request 06–07 chỉ chạy khi khách chưa đăng ký, còn lại được skip rõ ràng.
+Đặt `t10dExpectedHoldSeconds` theo cấu hình dùng lúc tạo fixture (mặc định `43200`).
+
 ## Đọc đơn
 
-GET trả cùng cấu trúc response, nhưng `status`/`statusChangedAt` là **trạng thái hiện đang lưu**.
+GET trả cùng cấu trúc response với trạng thái đơn, trạng thái cọc và hạn giữ chỗ **hiện đang lưu**.
+Đơn chuyển `CONFIRMED` cùng khoá lịch khi nhận đủ cọc trong hạn, lúc đó `depositStatus` là `PAID`
+(BR-104, BR-239). Xem [API ghi khoản đã nhận](payment.md).
 Không tự huỷ theo đồng hồ, gia hạn hold, gọi lại pricing hoặc kiểm lại giấy tờ. Đơn hết hạn giữ chỗ vẫn đọc được.
 Kiểm chủ trong SQL trước khi đọc dòng giá. Mã có nội dung được tra nguyên văn, không đổi hoa thường/cắt khoảng trắng.
+
+## Hàng chờ xác nhận cọc
+
+`GET /api/v1/admin/bookings/pending-deposits` dành cho `ACCOUNTANT` và `ADMIN` có token `admin-web`
+(BR-213, BR-803). Trang gồm đơn `PENDING_PAYMENT` còn hạn tại thời điểm đọc và có bản sao điều kiện
+thanh toán. Gồm cả cọc `PENDING` và `DECLARED` (BR-103, BR-238, BR-239). Đúng mốc hết hạn, đơn không
+còn trong hàng chờ, kể cả khi job chưa đổi trạng thái.
+
+Mỗi dòng gồm `code`, `branchCode`, `deposit` đã đóng băng tính bằng VND, `depositStatus`,
+`depositDeclaredAt` (có thể null), `holdExpiresAt` và `createdAt`. Trả theo `createdAt` tăng dần,
+sau đó theo mã đơn. Tài khoản ngân hàng, thông tin định danh khách và ID số nằm ngoài response.
+
+Truy vấn nhận `limit` (mặc định 20, từ 1 tới 100) và tùy chọn `cursor` của trang trước.
+`data` trong HTTP **200** có `items`, `nextCursor` và `hasMore`. Khi hết trang,
+`nextCursor: null`, `hasMore: false`. Không đổi tài khoản giữa các trang. Cursor khác người,
+khác hàng chờ, sai định dạng hoặc tham số không hợp lệ trả **400 `INVALID_REQUEST`**.
+Thiếu token trả **401 `UNAUTHENTICATED`**. Sai vai trả **403 `ACCESS_DENIED`**.
+Mỗi trang phản ánh dữ liệu lúc đọc. Khi trạng thái đơn thay đổi, tải lại từ trang đầu để làm mới hàng chờ.
 
 ## Khách huỷ đơn chờ
 
@@ -117,9 +185,12 @@ CUSTOMER kiêm vai nhân viên vẫn được huỷ đơn riêng; ADMIN thuần 
 
 - Chỉ cho phép `PENDING_PAYMENT → CANCELLED`. Huỷ lại trả `422 BOOKING_INVALID_STATUS_TRANSITION`.
 - Đơn sai chủ và mã không tồn tại cùng trả `404 BOOKING_NOT_FOUND`.
-- Không kiểm lại báo giá/giấy tờ/điều kiện thuê hoặc tính lại giá. Không thu/hoàn tiền vì đơn chưa trả cọc.
+- Không kiểm lại báo giá/giấy tờ/điều kiện thuê hoặc tính lại giá.
+- Nếu đã nhận tiền, hệ thống ghi khoản phải hoàn cho số đã nhận trừ phần đã ghi phải hoàn (BR-215, BR-239).
+  Khách chưa đăng ký ngân hàng vẫn huỷ được. Khoản phải hoàn được ghi cả khi job huỷ đơn hết hạn.
 - Đơn còn PENDING_PAYMENT và hold chưa được nhả vẫn có thể được khách huỷ dù đã qua hạn chờ.
-- Trạng thái, lịch sử (chủ đơn, mốc huỷ, lý do CUSTOMER_CANCELLED) và nhả chỗ cùng commit hoặc rollback.
+- Trạng thái, lịch sử (chủ đơn, mốc huỷ, lý do CUSTOMER_CANCELLED), khoản phải hoàn nếu có và nhả chỗ
+  cùng commit hoặc rollback.
 - Hai yêu cầu huỷ đồng thời: một trả 200, một trả 422; không ghi thêm sự kiện huỷ hoặc nhả lần hai.
 
 Response dùng cùng cấu trúc chi tiết đơn: chỉ `status` thành `CANCELLED` và `statusChangedAt` thành mốc huỷ.
@@ -128,7 +199,7 @@ GET sau đó trả trạng thái CANCELLED. Gửi lại request **tạo** với 
 tạo ban đầu (PENDING_PAYMENT), không tạo lại đơn hoặc giữ chỗ. Muốn đặt đơn mới phải dùng key mới và
 báo giá còn hạn; mọi điều kiện đặt xe được kiểm lại.
 
-Chưa hỗ trợ huỷ đơn đã trả cọc/xác nhận trong lát cắt này.
+Chưa hỗ trợ huỷ đơn đã xác nhận trong lát cắt này.
 
 ## Danh sách đơn của khách
 
@@ -256,8 +327,9 @@ không sửa CSDL local hoặc tạo thêm đơn chờ chỉ để có nhiều t
 
 Folder **Part 4.3 - Cancel own pending booking**: chạy riêng A → B → C → D bằng Runner,
 một iteration, Keep variable values bật. Job hết hạn chuyển đơn chờ quá hạn thành CANCELLED với lịch sử
-HOLD_EXPIRED và nhả giữ chỗ cùng transaction từng dòng (BR-103/304). Một dòng lỗi không chặn các dòng
-khác; lần dọn sau thử lại dòng đó. Đơn local còn PENDING_PAYMENT nhưng hold đã nhả cũng được job xử lý.
+HOLD_EXPIRED, ghi khoản phải hoàn nếu đã nhận tiền và nhả giữ chỗ cùng transaction từng dòng (BR-103/304/239).
+Một dòng lỗi được thử lại ở lượt dọn sau. Các dòng khác vẫn tiếp tục. Đơn local còn PENDING_PAYMENT nhưng
+hold đã nhả cũng được job xử lý.
 API đọc không tự chạy job; sau khi khởi động, đợi một nhịp dọn cấu hình trước khi kiểm trạng thái.
 
 - A: CUSTOMER A đã có đơn PENDING_PAYMENT; tự đi hết danh sách để tìm đơn, rồi lưu snapshot.

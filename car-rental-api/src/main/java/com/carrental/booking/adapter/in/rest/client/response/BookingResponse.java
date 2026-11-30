@@ -1,5 +1,6 @@
 package com.carrental.booking.adapter.in.rest.client.response;
 
+import com.carrental.booking.domain.DepositStatus;
 import com.carrental.booking.application.view.BookingDetail;
 import com.carrental.booking.domain.BookingStatus;
 import com.carrental.shared.rental.DriveMode;
@@ -14,7 +15,7 @@ public record BookingResponse(String code, String quoteCode, String vehicleCode,
         Instant startAt, Instant endAt, RentalType rentalType, DriveMode driveMode, PickupMethod pickupMethod,
         List<BookingLineResponse> lines, long rentalAmount, long insuranceFee, long totalAmount,
         BigDecimal depositRatio, long deposit, long balance, BookingStatus status,
-        Instant holdExpiresAt, Instant createdAt, Instant statusChangedAt) {
+        Instant holdExpiresAt, Instant createdAt, Instant statusChangedAt, DepositTransferResponse depositTransfer, DepositStatus depositStatus, Instant depositDeclaredAt) {
     /** Không cho bên giữ danh sách nguồn thay đổi response đã tạo. */
     public BookingResponse { lines = List.copyOf(lines); }
 
@@ -26,6 +27,7 @@ public record BookingResponse(String code, String quoteCode, String vehicleCode,
                 detail.price().lines().stream().map(BookingLineResponse::fromDomain).toList(),
                 amounts.rentalAmount(), amounts.insuranceFee(), amounts.totalAmount(), amounts.depositRatio(),
                 amounts.deposit(), amounts.balance(), detail.status(), detail.holdExpiresAt(),
-                detail.createdAt(), detail.statusChangedAt());
+                detail.createdAt(), detail.statusChangedAt(), detail.paymentTerms().map(terms -> new DepositTransferResponse(
+                        terms.bankCode(), terms.accountNumber(), terms.accountHolder(), amounts.deposit(), detail.code())).orElse(null), detail.depositStatus(), detail.depositDeclaredAt().orElse(null));
     }
 }

@@ -37,7 +37,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * HTTP/JWT thật → pricing/identity/rental/vehicle → booking/availability → PostgreSQL thật.
- * Chỉ đồng hồ được thay; metadata giấy tờ dùng fixture giả đã xác minh, không mock cổng điều kiện thuê.
+ * Đồng hồ được thay; một test đổi nguồn hướng dẫn chuyển khoản để kiểm bản sao bất biến.
+ * Metadata giấy tờ dùng fixture giả đã xác minh, không mock cổng điều kiện thuê.
  * Không có transaction bao ngoài test, mọi assertion đọc sau khi request đã commit/rollback.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -47,6 +48,8 @@ import static org.mockito.Mockito.when;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BookingApiIntegrationTest {
     private static final String PATH = "/api/v1/client/bookings";
+    private static final String DEPOSIT_QUEUE = "/api/v1/admin/bookings/pending-deposits";
+    private static final String REFUND_QUEUE = "/api/v1/admin/refunds/pending";
     private static final Instant NOW = Instant.parse("2026-11-10T03:00:00Z");
     @LocalServerPort private int port;
     @Autowired @Qualifier("bookingApiHttpClient") private HttpClient client;
@@ -58,6 +61,8 @@ class BookingApiIntegrationTest {
     @Autowired private ReadVehiclePort vehicles;
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private SqlLoader sql;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.carrental.payment.application.port.out.PaymentGateway paymentGateway;
     @MockitoBean(name = "applicationClock") private Clock clock;
 
     /** Mọi module dùng cùng mốc, để hạn báo giá/giữ chỗ và JWT không lệch nhau. */
@@ -88,6 +93,13 @@ class BookingApiIntegrationTest {
         long deposit = BigDecimal.valueOf(total).multiply(new BigDecimal("0.30"))
                 .setScale(-3, RoundingMode.HALF_UP).longValueExact();
         assertEquals(deposit, created.path("deposit").longValue());
+        var transfer = created.path("depositTransfer");
+        assertEquals(Set.of("bankCode", "accountNumber", "accountHolder", "amount", "content"), Set.copyOf(transfer.propertyNames()));
+        assertEquals("LOCAL-TEST-BANK", transfer.path("bankCode").asString());
+        assertEquals("0000123456", transfer.path("accountNumber").asString());
+        assertEquals("LOCAL TEST COMPANY", transfer.path("accountHolder").asString());
+        assertEquals(deposit, transfer.path("amount").longValue());
+        assertEquals(code, transfer.path("content").asString());
         assertEquals(total - deposit, created.path("balance").longValue());
         assertEquals(0, created.path("depositRatio").decimalValue().compareTo(new BigDecimal("0.30")));
         assertEquals("PENDING_PAYMENT", created.path("status").asString());
@@ -106,6 +118,30 @@ class BookingApiIntegrationTest {
         assertEquals(created.path("branchCode").asString(), stored.branchCode());
         assertEquals(owner.code(), stored.customerAccountCode());
         assertCounts(owner, stored.vehicleCode(), 1, 1);
+    }
+
+    /** BR-240/ADR-0014: đổi nguồn chỉ áp đơn mới; GET, huỷ và replay dùng nguyên snapshot. */
+    @Test
+    void companyBankChangeDoesNotRewriteExistingBookingOrReplay() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var quote = quote(owner, vehicle(5), "DAILY");
+        String key = UUID.randomUUID().toString();
+        var created = bookingSuccess(create(owner, quote, key), 201);
+        var newer = new com.carrental.payment.domain.DepositPaymentTerms("LOCAL-OTHER-BANK", "0000999999", "OTHER LOCAL COMPANY", Duration.ofHours(17));
+        org.mockito.Mockito.doReturn(newer).when(paymentGateway).depositTerms();
+        org.mockito.Mockito.clearInvocations(paymentGateway);
+        String code = created.path("code").asString();
+        assertEquals(created, bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200));
+        assertEquals(created, bookingSuccess(create(owner, quote, key), 201));
+        var cancelled = bookingSuccess(send("POST", PATH + "/" + code + "/cancel", null, owner.token(), null), 200);
+        assertEquals(created.path("depositTransfer"), cancelled.path("depositTransfer"));
+        assertEquals(created, bookingSuccess(create(owner, quote, key), 201));
+        org.mockito.Mockito.verifyNoInteractions(paymentGateway);
+        var other = customer(true, "B", "2025-01-01");
+        var next = bookingSuccess(create(other, quote(other, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        assertEquals("0000999999", next.path("depositTransfer").path("accountNumber").asString());
+        assertEquals(Duration.ofHours(17), reads.loadOwned(next.path("code").asString(), other.code()).orElseThrow()
+                .paymentTerms().orElseThrow().declaredHoldDuration());
     }
 
     /** security-guideline §2: mã có thật nhưng sai chủ không lộ snapshot hoặc sự tồn tại. */
@@ -395,17 +431,211 @@ class BookingApiIntegrationTest {
         return jdbc.queryForMap(sql.load("sql/booking/read_cancellation_state_for_use_case_test.sql"), Map.of("code", code));
     }
 
+    @Test
+    void accountantRecordsPartialThenExcessAndReplayPreservesFirstResult() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var quote = quote(owner, vehicle(5), "DAILY");
+        String bookingKey = UUID.randomUUID().toString();
+        var created = bookingSuccess(create(owner, quote, bookingKey), 201);
+        String code = created.path("code").asString();
+        long deposit = created.path("deposit").longValue();
+        String accountant = tokens.accountantToken(clock);
+        String key = UUID.randomUUID().toString();
+        var partial = Map.of("amount", 30, "bankTransactionReference", UUID.randomUUID().toString());
+        var first = success(send("POST", receiptPath(code), partial, accountant, key), 201);
+        assertEquals(Set.of("code", "bookingCode", "amount", "recordedAt"), Set.copyOf(first.propertyNames()));
+        assertEquals(code, first.path("bookingCode").asString());
+        assertEquals(30, first.path("amount").longValue());
+        assertTrue(first.path("code").asString().matches("TT-[0-9]{4}-[A-Z0-9]{8}"));
+        assertReceiptState(code, "PENDING_PAYMENT", "HELD", 1, 0, 0);
+
+        var excess = Map.of("amount", deposit, "bankTransactionReference", UUID.randomUUID().toString());
+        success(send("POST", receiptPath(code), excess, accountant, UUID.randomUUID().toString()), 201);
+        assertReceiptState(code, "CONFIRMED", "CONFIRMED", 2, 1, 30);
+        var view = bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200);
+        assertEquals("CONFIRMED", view.path("status").asString());
+        assertEquals("PAID", view.path("depositStatus").asString());
+        assertEquals(created, bookingSuccess(create(owner, quote, bookingKey), 201));
+        assertEquals(first, success(send("POST", receiptPath(code), partial, accountant, key), 201));
+        error(send("POST", receiptPath(code), excess, accountant, key), 409, "IDEMPOTENCY_KEY_REUSED");
+        error(send("POST", receiptPath(code), excess, tokens.adminToken(clock), UUID.randomUUID().toString()),
+                409, "PAYMENT_TRANSACTION_ALREADY_RECORDED");
+        assertReceiptState(code, "CONFIRMED", "CONFIRMED", 2, 1, 30);
+    }
+
+    @Test
+    void cancelAfterPartialAndReceiveLateWithoutResurrectingBooking() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString();
+        String accountant = tokens.accountantToken(clock);
+        success(send("POST", receiptPath(code), receiptBody(25), accountant, UUID.randomUUID().toString()), 201);
+        bookingSuccess(send("POST", PATH + "/" + code + "/cancel", null, owner.token(), null), 200);
+        assertReceiptState(code, "CANCELLED", "RELEASED", 1, 0, 25);
+        var body = receiptBody(created.path("deposit").longValue());
+        var key = UUID.randomUUID().toString();
+        var first = success(send("POST", receiptPath(code), body, accountant, key), 201);
+        assertEquals(first, success(send("POST", receiptPath(code), body, accountant, key), 201));
+        assertReceiptState(code, "CANCELLED", "RELEASED", 2, 0, 25 + created.path("deposit").longValue());
+    }
+
+    @Test
+    void onlyAuthorizedPaymentActorsMayRecordAndManagerNeedsOwnBranchAndReason() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString();
+        String path = receiptPath(code);
+        var body = receiptBody(created.path("deposit").longValue());
+        var key = UUID.randomUUID().toString();
+        String accountant = tokens.accountantToken(clock);
+        error(send("POST", path, body, null, key), 401, "UNAUTHENTICATED");
+        error(send("POST", path, body, owner.token(), key), 403, "ACCESS_DENIED");
+        error(send("POST", path, body, tokens.branchStaffToken(clock), key), 403, "ACCESS_DENIED");
+        error(send("POST", path, body, accountant, null), 400, "INVALID_REQUEST");
+        error(send("POST", path, receiptBody(0), accountant, key), 400, "INVALID_REQUEST");
+        String manager = tokens.branchManagerToken(clock);
+        String managerCode = success(send("GET", "/api/v1/admin/accounts/me", null, manager, null), 200)
+                .path("code").asString();
+        error(send("POST", path, body, manager, key), 403, "ACCESS_DENIED");
+        var branch = created.path("branchCode").asString();
+        jdbc.update("""
+                INSERT INTO identity.staff_branch_assignment(account_id, branch_id, staff_role, assigned_at)
+                SELECT a.id, b.id, 'BRANCH_MANAGER', now()
+                FROM identity.account a CROSS JOIN branch.branch b
+                WHERE a.code = :manager AND b.code = :branch
+                """, Map.of("manager", managerCode, "branch", branch));
+        error(send("POST", path, body, manager, key), 422, "PAYMENT_OVERRIDE_REASON_REQUIRED");
+        var other = customer(true, "B", "2025-01-01");
+        var otherBooking = bookingSuccess(create(other, quote(other, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        body.put("overrideReason", "Local bank reconciliation");
+        error(send("POST", receiptPath(otherBooking.path("code").asString()), body, manager, key), 403, "ACCESS_DENIED");
+        assertReceiptState(code, "PENDING_PAYMENT", "HELD", 0, 0, 0);
+        success(send("POST", path, body, manager, key), 201);
+        assertReceiptState(code, "CONFIRMED", "CONFIRMED", 1, 1, 0);
+        assertEquals("ACCOUNTANT", jdbc.queryForObject("""
+                SELECT acting_for_role FROM audit.audit_event WHERE booking_code = :code
+                """, Map.of("code", code), String.class));
+    }
+
+    /** Cùng mốc tạo vẫn đọc đủ hai trạng thái cọc, và loại đơn đúng khi tới biên hết hạn. */
+    @Test
+    void pendingDepositQueueShowsBothDeclarationStatesAndPagesSameTimestampWithoutDuplicates() throws Exception {
+        var pending = customer(true, "B", "2025-01-01");
+        var declaring = customer(true, "B", "2025-01-01");
+        var booked = customer(true, "B", "2025-01-01");
+        var cancelling = customer(true, "B", "2025-01-01");
+        var first = bookingSuccess(create(pending, quote(pending, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        var second = bookingSuccess(create(declaring, quote(declaring, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        var confirmed = bookingSuccess(create(booked, quote(booked, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        var cancelled = bookingSuccess(create(cancelling, quote(cancelling, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        assertEquals(first.path("createdAt"), second.path("createdAt"));
+        registerBank(declaring);
+        var firstCode = first.path("code").asString();
+        var secondCode = second.path("code").asString();
+        var declaration = bookingSuccess(send("POST", PATH + "/" + secondCode + "/deposit-declarations", null,
+                declaring.token(), null), 200);
+        var accountant = tokens.accountantToken(clock);
+        var confirmedCode = confirmed.path("code").asString();
+        var cancelledCode = cancelled.path("code").asString();
+        success(send("POST", receiptPath(confirmedCode), receiptBody(confirmed.path("deposit").longValue()),
+                accountant, UUID.randomUUID().toString()), 201);
+        bookingSuccess(send("POST", PATH + "/" + cancelledCode + "/cancel", null, cancelling.token(), null), 200);
+
+        var items = pendingDeposits(accountant, 1);
+        assertFalse(items.containsKey(confirmedCode));
+        assertFalse(items.containsKey(cancelledCode));
+        assertTrue(items.containsKey(firstCode));
+        assertTrue(items.containsKey(secondCode));
+        assertEquals(Set.of("code", "branchCode", "deposit", "depositStatus", "depositDeclaredAt", "holdExpiresAt", "createdAt"),
+                Set.copyOf(items.get(firstCode).propertyNames()));
+        assertEquals("PENDING", items.get(firstCode).path("depositStatus").asString());
+        assertTrue(items.get(firstCode).path("depositDeclaredAt").isNull());
+        var declared = items.get(secondCode);
+        assertEquals("DECLARED", declared.path("depositStatus").asString());
+        for (String field : List.of("depositDeclaredAt", "holdExpiresAt", "deposit", "branchCode")) {
+            assertEquals(declaration.path(field), declared.path(field));
+        }
+        var expected = List.of(firstCode, secondCode).stream().sorted().toList();
+        assertEquals(expected, items.keySet().stream().filter(expected::contains).toList());
+
+        when(clock.instant()).thenReturn(Instant.parse(first.path("holdExpiresAt").asString()));
+        var atCutoff = pendingDeposits(tokens.adminToken(clock), 100);
+        assertFalse(atCutoff.containsKey(firstCode));
+        assertTrue(atCutoff.containsKey(secondCode));
+        assertEquals("PENDING_PAYMENT", reads.loadOwned(firstCode, pending.code()).orElseThrow().status().name());
+    }
+
+    /** Vai cục bộ không xem hàng chờ xuyên chi nhánh, còn cursor sai phạm vi bị từ chối. */
+    @Test
+    void financeQueuesRejectOtherRolesAndRejectCursorFromAnotherQueueOrAccount() throws Exception {
+        var customer = customer(true, "B", "2025-01-01");
+        create(customer, quote(customer, vehicle(5), "DAILY"), UUID.randomUUID().toString());
+        var second = customer(true, "B", "2025-01-01");
+        create(second, quote(second, vehicle(5), "DAILY"), UUID.randomUUID().toString());
+        var accountant = tokens.accountantToken(clock);
+        var firstPage = pageEnvelope(send("GET", DEPOSIT_QUEUE + "?limit=1", null, accountant, null));
+        assertTrue(firstPage.path("hasMore").booleanValue());
+        String cursor = firstPage.path("nextCursor").asString();
+        error(send("GET", DEPOSIT_QUEUE + "?cursor=" + cursor, null, tokens.adminToken(clock), null), 400, "INVALID_REQUEST");
+        error(send("GET", REFUND_QUEUE + "?cursor=" + cursor, null, accountant, null), 400, "INVALID_REQUEST");
+        for (String path : List.of(DEPOSIT_QUEUE, REFUND_QUEUE)) {
+            error(send("GET", path, null, null, null), 401, "UNAUTHENTICATED");
+            for (String token : List.of(customer.token(), tokens.branchStaffToken(clock), tokens.branchManagerToken(clock),
+                    tokens.documentVerifierToken(clock))) {
+                error(send("GET", path, null, token, null), 403, "ACCESS_DENIED");
+            }
+            for (String suffix : List.of("?limit=101", "?limit=0", "?limit=", "?limit=1&limit=2", "?cursor=invalid",
+                    "?branchCode=CN-FAKE01")) {
+                error(send("GET", path + suffix, null, accountant, null), 400, "INVALID_REQUEST");
+            }
+            assertTrue(pageEnvelope(send("GET", path, null, tokens.adminToken(clock), null)).path("items").size() <= 20);
+        }
+    }
+
+    private Map<String, JsonNode> pendingDeposits(String token, int limit) throws Exception {
+        var items = new LinkedHashMap<String, JsonNode>();
+        String cursor = null;
+        for (int pageNumber = 0; pageNumber < 200; pageNumber++) {
+            var page = pageEnvelope(send("GET", DEPOSIT_QUEUE + "?limit=" + limit + (cursor == null ? "" : "&cursor=" + cursor),
+                    null, token, null));
+            assertTrue(page.path("items").size() <= limit);
+            for (var item : page.path("items")) {
+                assertNull(items.putIfAbsent(item.path("code").asString(), item), "Duplicate deposit across pages.");
+            }
+            if (!page.path("hasMore").booleanValue()) {
+                assertTrue(page.path("nextCursor").isNull());
+                return items;
+            }
+            var next = page.path("nextCursor").asString();
+            assertFalse(next.isBlank());
+            assertNotEquals(cursor, next);
+            cursor = next;
+        }
+        return fail("Pending deposit cursor did not reach the last page.");
+    }
+
+    private static String receiptPath(String code) {
+        return "/api/v1/admin/bookings/" + code + "/receipts";
+    }
+
+    private static Map<String, Object> receiptBody(long amount) {
+        return new LinkedHashMap<>(Map.of("amount", amount, "bankTransactionReference", UUID.randomUUID().toString()));
+    }
+
+    private void assertReceiptState(String code, String bookingStatus, String reservationStatus, long receipts,
+            long confirmations, long amountDue) {
+        var state = jdbc.queryForMap(sql.load("sql/booking/read_receipt_state_for_test.sql"), Map.of("code", code));
+        assertEquals(bookingStatus, state.get("booking_status"));
+        assertEquals(reservationStatus, state.get("reservation_status"));
+        assertEquals(receipts, state.get("receipts"));
+        assertEquals(receipts, state.get("audits"));
+        assertEquals(confirmations, state.get("confirmations"));
+        assertEquals(BigDecimal.valueOf(amountDue), state.get("amount_due"));
+    }
+
     /** Khoá danh sách trường công khai; mọi item phải là tóm tắt không chứa ID số. */
     private JsonNode pageSuccess(HttpResponse<String> response) {
-        var page = success(response, 200);
-        assertEquals(Set.of("items", "nextCursor", "hasMore"), Set.copyOf(page.propertyNames()));
-        assertTrue(page.path("items").isArray());
-        assertTrue(page.path("hasMore").isBoolean());
-        if (page.path("hasMore").booleanValue()) {
-            assertFalse(page.path("items").isEmpty());
-            assertTrue(page.path("nextCursor").isString());
-            assertFalse(page.path("nextCursor").asString().isBlank());
-        } else assertTrue(page.path("nextCursor").isNull());
+        var page = pageEnvelope(response);
         for (var item : page.path("items")) {
             assertEquals(Set.of("code", "vehicleCode", "branchCode", "startAt", "endAt", "status", "totalAmount",
                     "deposit", "balance", "holdExpiresAt", "createdAt"), Set.copyOf(item.propertyNames()));
@@ -416,11 +646,103 @@ class BookingApiIntegrationTest {
         return page;
     }
 
+    private JsonNode pageEnvelope(HttpResponse<String> response) {
+        var page = success(response, 200);
+        assertEquals(Set.of("items", "nextCursor", "hasMore"), Set.copyOf(page.propertyNames()));
+        assertTrue(page.path("items").isArray());
+        assertTrue(page.path("hasMore").isBoolean());
+        if (page.path("hasMore").booleanValue()) {
+            assertFalse(page.path("items").isEmpty());
+            assertTrue(page.path("nextCursor").isString());
+            assertFalse(page.path("nextCursor").asString().isBlank());
+        } else assertTrue(page.path("nextCursor").isNull());
+        return page;
+    }
+
     /** Lấy mã đúng thứ tự HTTP mà không dựa vào ID của hàng SQL. */
     private List<String> pageCodes(JsonNode page) {
         var codes = new ArrayList<String>();
         for (var item : page.path("items")) codes.add(item.path("code").asString());
         return codes;
+    }
+
+    /** BR-214/238: thiếu ngân hàng không gia hạn; lưu ngân hàng rồi báo đúng một lần, replay vẫn nguyên bản. */
+    @Test void declaresDepositThroughHttpAndReplaysOriginalCreation() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        var quote = quote(owner, vehicle(5), "DAILY"); String key = UUID.randomUUID().toString();
+        var created = bookingSuccess(create(owner, quote, key), 201);
+        String code = created.path("code").asString(); String path = PATH + "/" + code + "/deposit-declarations";
+        error(send("POST", path, null, owner.token(), null), 422, "BANK_ACCOUNT_REQUIRED");
+        assertEquals(created, bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200));
+        registerBank(owner);
+        var at = NOW.plusSeconds(60); when(clock.instant()).thenReturn(at);
+        var declared = bookingSuccess(send("POST", path, Map.of("amount", 1, "holdExpiresAt", "2099-01-01T00:00:00Z",
+                "declaredAt", "2099-01-01T00:00:00Z"), owner.token(), null), 200);
+        assertEquals("DECLARED", declared.path("depositStatus").asString());
+        assertEquals("PENDING_PAYMENT", declared.path("status").asString());
+        assertEquals(at, Instant.parse(declared.path("depositDeclaredAt").asString()));
+        assertEquals(at.plus(Duration.ofHours(12)), Instant.parse(declared.path("holdExpiresAt").asString()));
+        assertEquals(created.path("deposit"), declared.path("deposit"));
+        assertEquals(created.path("depositTransfer"), declared.path("depositTransfer"));
+        assertEquals(created, bookingSuccess(create(owner, quote, key), 201));
+        assertEquals(declared, bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200));
+        error(send("POST", path, null, owner.token(), null), 409, "DEPOSIT_ALREADY_DECLARED");
+        var cancelled = bookingSuccess(send("POST", PATH + "/" + code + "/cancel", null, owner.token(), null), 200);
+        assertEquals(declared.path("holdExpiresAt"), cancelled.path("holdExpiresAt"));
+        assertEquals(declared.path("depositDeclaredAt"), cancelled.path("depositDeclaredAt"));
+        assertEquals("RELEASED", cancellationState(code).get("reservation_status"));
+    }
+
+    /** Sai chủ/không tồn tại cùng 404; thiếu token 401; vai nhân viên thuần 403. */
+    @Test void declarationChecksAuthenticationRoleAndOwnership() throws Exception {
+        var owner = customer(true, "B", "2025-01-01"); var other = customer(false, "B", "2025-01-01");
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String path = PATH + "/" + created.path("code").asString() + "/deposit-declarations";
+        error(send("POST", path, null, other.token(), null), 404, "BOOKING_NOT_FOUND");
+        error(send("POST", PATH + "/DT-2611-ABSENT/deposit-declarations", null, other.token(), null), 404, "BOOKING_NOT_FOUND");
+        error(send("POST", path, null, null, null), 401, "UNAUTHENTICATED");
+        for (String token : List.of(tokens.adminToken(clock), tokens.branchStaffToken(clock), tokens.documentVerifierToken(clock)))
+            error(send("POST", path, null, token, null), 403, "ACCESS_DENIED");
+    }
+
+    /** Hai request HTTP thật: chỉ một 200, lần kia 409; không ghi nhận tiền từ lời khai của khách. */
+    @Test void concurrentHttpDepositDeclarationsHaveOneWinner() throws Exception {
+        var owner = customer(true, "B", "2025-01-01"); registerBank(owner);
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString(); var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<HttpResponse<String>> action = () -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return send("POST", PATH + "/" + code + "/deposit-declarations", null, owner.token(), null);
+            };
+            var first = pool.submit(action); var second = pool.submit(action);
+            var results = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+            assertEquals(List.of(200, 409), results.stream().map(HttpResponse::statusCode).sorted().toList());
+            error(results.stream().filter(r -> r.statusCode() == 409).findFirst().orElseThrow(), 409, "DEPOSIT_ALREADY_DECLARED");
+        }
+        var state = jdbc.queryForMap(sql.load("sql/booking/read_declaration_state_for_test.sql"), Map.of("code", code));
+        assertEquals(state.get("booking_expiry"), state.get("reservation_expiry"));
+        assertEquals(state.get("deposit_declared_at"), state.get("hold_extended_at"));
+        assertEquals(0L, state.get("receipts"));
+    }
+
+    /** Thời lượng lấy từ bản sao 17 giờ đã tạo, không phải hằng 12 giờ hay cấu hình hiện tại. */
+    @Test void declarationUsesFrozenDurationAfterGatewayChanges() throws Exception {
+        var owner = customer(true, "B", "2025-01-01"); registerBank(owner);
+        org.mockito.Mockito.doReturn(new com.carrental.payment.domain.DepositPaymentTerms(
+                "LOCAL-TEST-BANK", "0000123456", "LOCAL TEST COMPANY", Duration.ofHours(17)))
+                .when(paymentGateway).depositTerms();
+        var created = bookingSuccess(create(owner, quote(owner, vehicle(5), "DAILY"), UUID.randomUUID().toString()), 201);
+        org.mockito.Mockito.doCallRealMethod().when(paymentGateway).depositTerms();
+        String code = created.path("code").asString();
+        var declared = bookingSuccess(send("POST", PATH + "/" + code + "/deposit-declarations", null, owner.token(), null), 200);
+        assertEquals(NOW.plus(Duration.ofHours(17)), Instant.parse(declared.path("holdExpiresAt").asString()));
+    }
+
+    /** Dùng API thật lưu tài khoản giả, không can thiệp trực tiếp bảng identity. */
+    private void registerBank(Customer owner) throws Exception {
+        success(send("PUT", "/api/v1/client/accounts/me/bank-account",
+                Map.of("bankCode", "LOCAL TEST", "accountNumber", "0000123456", "accountHolder", "LOCAL TEST CUSTOMER"), owner.token(), null), 200);
     }
 
     /** Tạo tài khoản bằng HTTP rồi gắn metadata giả, không giả CallerDirectory hay bỏ consent. */
@@ -492,7 +814,7 @@ class BookingApiIntegrationTest {
         var data = success(response, status);
         assertEquals(Set.of("code", "quoteCode", "vehicleCode", "branchCode", "startAt", "endAt", "rentalType",
                 "driveMode", "pickupMethod", "lines", "rentalAmount", "insuranceFee", "totalAmount", "depositRatio",
-                "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt"), Set.copyOf(data.propertyNames()));
+                "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt", "depositTransfer", "depositStatus", "depositDeclaredAt"), Set.copyOf(data.propertyNames()));
         assertTrue(data.path("code").asString().matches("DT-[0-9]{4}-[A-Z0-9]{6}"));
         for (var line : data.path("lines")) assertEquals(Set.of("type", "dayType", "startAt", "hours", "dailyRate", "uplift", "amount"),
                 Set.copyOf(line.propertyNames()));

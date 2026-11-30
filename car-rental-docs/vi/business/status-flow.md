@@ -56,10 +56,10 @@
 | Từ → Đến | Ai kích hoạt | Điều kiện | Quy tắc |
 |---|---|---|---|
 | *(tạo)* → `PENDING_PAYMENT` | Khách | Báo giá còn hạn · giữ chỗ thành công · trong giới hạn đặt trước 1–3 giờ / 6 tháng | BR-102, BR-121, BR-122 |
-| `PENDING_PAYMENT` → `CANCELLED` | Hệ thống | Quá 1 tiếng chưa trả cọc | BR-103 |
+| `PENDING_PAYMENT` → `CANCELLED` | Hệ thống | Quá hạn giữ chỗ chưa đủ cọc — 1 tiếng, hoặc 12 giờ nếu khách đã báo chuyển | BR-103, BR-238 |
 | `PENDING_PAYMENT` → `CANCELLED` | Khách | Khách chủ động huỷ — hoàn 100% vì chưa trả cọc | BR-301 |
 | `PENDING_PAYMENT` → `CONVERTED` | Nhân viên | Khách đồng ý đổi xe khác | BR-305 → BR-309 |
-| `PENDING_PAYMENT` → `CONFIRMED` | Hệ thống | Cọc đã được xác nhận | BR-201, BR-213 |
+| `PENDING_PAYMENT` → `CONFIRMED` | Kế toán (hoặc quản lý ghi thay, `ADMIN`) | Tổng tiền đã nhận ≥ cọc đóng băng | BR-201, BR-213, BR-239 |
 | `CONFIRMED` → `CANCELLED` | Khách | Theo thang ba mốc | BR-301 |
 | `CONFIRMED` → `CANCELLED` | Công ty | `BRANCH_MANAGER` duyệt + lý do · hoàn 100% | BR-303 |
 | `CONFIRMED` → `CANCELLED` | Đối tác *(GĐ2)* | Trừ sao + bồi thường 40% · khách hoàn 100% | BR-302 |
@@ -162,7 +162,9 @@ Ba khoản có vòng đời **khác nhau**, không được gộp (glossary §1)
 ### 3.1. Cọc — `deposit`
 
 ```text
-PENDING ──► PAID ──► APPLIED          (trừ vào tiền thuê khi hoàn tất)
+PENDING ──► DECLARED ──► PAID         (khách báo đã chuyển, BR-238 · đủ tiền, BR-239)
+   └─────────────────────► PAID
+PAID ──► APPLIED          (trừ vào tiền thuê khi hoàn tất)
    │          │
    │          ├──► REFUNDED_FULL      (huỷ >1 tuần · công ty/đối tác huỷ)
    │          ├──► REFUNDED_PARTIAL   (huỷ 1 tuần–24h: hoàn 60%)
@@ -171,7 +173,10 @@ PENDING ──► PAID ──► APPLIED          (trừ vào tiền thuê khi h
    ▼
 FAILED
 ```
-BR-201, BR-202, BR-301, BR-306
+BR-201, BR-202, BR-238, BR-239, BR-301, BR-306
+
+Tiền nhận thiếu, thừa, hay về sau khi đơn huỷ: ghi từng khoản đã nhận, phần thừa hoặc toàn bộ thành **khoản
+phải hoàn** riêng (BR-215, BR-239). Sổ chỉ ghi thêm (ADR-0011).
 
 ### 3.2. Phần còn lại — `balance`
 

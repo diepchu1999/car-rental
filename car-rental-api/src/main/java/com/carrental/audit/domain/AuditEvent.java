@@ -16,10 +16,10 @@ public record AuditEvent(String actorAccountCode, String subjectAccountCode, Str
     }
 
     /** Chặn giá trị sai mà không đưa chúng vào exception. */
-    private static void require(String value, String pattern) {
+    static void require(String value, String pattern) {
         if (value == null || !value.matches(pattern)) throw new IllegalArgumentException("Invalid audit identifier.");
     }
 
-    /** Hành động duy nhất ở lát cắt hiện tại, không nhận chuỗi hành động do HTTP tự khai. */
+    /** Loại sự kiện mở giấy tờ, không nhận chuỗi hành động do HTTP tự khai. */
     public String action() { return "DOCUMENT_VIEW_OPENED"; }
 }

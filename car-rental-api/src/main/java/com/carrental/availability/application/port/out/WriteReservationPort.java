@@ -1,10 +1,12 @@
 package com.carrental.availability.application.port.out;
 
+import com.carrental.availability.domain.HoldExtension;
 import com.carrental.availability.domain.Reservation;
 import com.carrental.availability.domain.ReservationStatus;
 
 import java.time.Instant;
 import java.util.OptionalLong;
+import java.util.Optional;
 
 /**
  * Cổng đầu ra cho việc ghi dữ liệu khóa lịch.
@@ -18,6 +20,10 @@ import java.util.OptionalLong;
  * không tự commit hoặc mở transaction độc lập.
  */
 public interface WriteReservationPort {
+
+    /** BR-238: UPDATE nguyên tử qua savepoint/retry, trả đúng hạn RETURNING; rỗng khi không đủ điều kiện. */
+    Optional<Instant> extendHold(String code, HoldExtension extension);
+
 
     /** BR-103: CAS theo mã, HELD và hạn; savepoint/retry 40P01 như mọi câu ghi bảng lịch. */
     boolean releaseExpiredHold(String code, Instant expiredAt);

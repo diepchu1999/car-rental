@@ -187,7 +187,8 @@ class ReservationCommandService implements HoldReservationUseCase, BlockReservat
     @Transactional(propagation = Propagation.REQUIRED)
     public void confirm(ConfirmReservationCommand command) {
         Reservation original = loadReservation(Validations.required(command, "command").code());
-        saveTransition(original, original.confirm(clock.instant()));
+        var at = command.recordedAt() == null ? clock.instant() : command.recordedAt();
+        saveTransition(original, original.confirm(at));
     }
 
     /**

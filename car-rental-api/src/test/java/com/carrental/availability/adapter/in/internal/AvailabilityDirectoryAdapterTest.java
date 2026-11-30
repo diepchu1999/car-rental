@@ -67,6 +67,7 @@ class AvailabilityDirectoryAdapterTest {
     private AvailabilityDirectory directory;
     private ListExpiredReservationHoldsUseCase expiredHolds;
     private ExpireReservationHoldUseCase expiry;
+    private com.carrental.availability.application.port.in.ExtendReservationHoldUseCase extensions;
 
     /** Tạo adapter với các cổng riêng để phát hiện gọi nhầm hoặc đọc trước khi giữ chỗ. */
     @BeforeEach
@@ -81,8 +82,20 @@ class AvailabilityDirectoryAdapterTest {
         queries = mock(ListBusyVehiclesUseCase.class);
         expiredHolds = mock(ListExpiredReservationHoldsUseCase.class);
         expiry = mock(ExpireReservationHoldUseCase.class);
+        extensions = mock(com.carrental.availability.application.port.in.ExtendReservationHoldUseCase.class);
         directory = new AvailabilityDirectoryAdapter(holds, blocks, confirmations, releases,
-                departures, completions, queries, complianceMoves, expiredHolds, expiry);
+                departures, completions, queries, complianceMoves, expiredHolds, expiry, extensions);
+    }
+
+    /** Hạn cấu hình đã đóng băng và kết quả rỗng/thành công được chuyển nguyên qua cổng. */
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void delegatesHoldExtension(boolean eligible) {
+        var duration = Duration.ofMinutes(47);
+        var command = com.carrental.availability.application.command.ExtendReservationHoldCommand.from("KL-EXT001", START, duration);
+        var result = eligible ? java.util.Optional.of(START.plus(duration)) : java.util.Optional.<Instant>empty();
+        when(extensions.extend(command)).thenReturn(result);
+        assertSame(result, directory.extendHold("KL-EXT001", START, duration));
+        assertExactlyOneInvocation();
     }
 
     /** Không tự nhả khi đọc danh sách và giữ nguyên hạn từ use case. */
@@ -272,7 +285,7 @@ class AvailabilityDirectoryAdapterTest {
 
     /** Liệt kê dependency để bắt mọi lời gọi ngoài đúng một cổng cần ủy quyền. */
     private Object[] dependencies() {
-        return new Object[]{holds, blocks, confirmations, releases, departures, completions, queries, complianceMoves, expiredHolds, expiry};
+        return new Object[]{holds, blocks, confirmations, releases, departures, completions, queries, complianceMoves, expiredHolds, expiry, extensions};
     }
 
     /** Khẳng định tổng cộng đúng một tương tác, kể cả khi use case ném lỗi. */

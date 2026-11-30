@@ -15,6 +15,13 @@ package com.carrental.shared.error;
  */
 public enum ErrorCode {
 
+    /** BR-214: phải đăng ký ngân hàng trước khi báo chuyển cọc hoặc nhận hoàn; 422. */
+    BANK_ACCOUNT_REQUIRED("A registered bank account is required."),
+    /** BR-238: không cho báo chuyển cọc lần thứ hai; 409. */
+    DEPOSIT_ALREADY_DECLARED("The deposit transfer has already been declared."),
+    /** BR-214: khách đọc ngân hàng của mình khi chưa đăng ký; 404. */
+    BANK_ACCOUNT_NOT_FOUND("Bank account not found."),
+
     /** BR-130: chưa có CCCD VERIFIED đang được chọn để dùng. */
     IDENTITY_CARD_NOT_VERIFIED("A verified identity card is required."),
 
@@ -98,6 +105,17 @@ public enum ErrorCode {
 
     /** api-guideline §5: key còn hạn đã được dùng với nội dung khác; trả 409. */
     IDEMPOTENCY_KEY_REUSED("The idempotency key was already used with a different request."),
+
+    /** BR-239: cùng giao dịch theo tài khoản công ty đã được ghi; trả 409. */
+    PAYMENT_TRANSACTION_ALREADY_RECORDED("The bank transaction has already been recorded."),
+
+    /** BR-217: quản lý ghi thay phải có lý do; trả 422. */
+    PAYMENT_OVERRIDE_REASON_REQUIRED("A reason is required when recording a payment on behalf of an accountant."),
+
+    /** BR-215: mã khoản phải hoàn không tồn tại; trả 404. */
+    REFUND_NOT_FOUND("The requested refund was not found."),
+    /** BR-215: khoản phải hoàn đã có bản ghi hoàn thành; trả 409. */
+    REFUND_ALREADY_COMPLETED("The refund has already been marked as completed."),
 
     /** Báo giá không tồn tại khi đọc theo BR-122. */
     QUOTE_NOT_FOUND("The requested quote was not found."),

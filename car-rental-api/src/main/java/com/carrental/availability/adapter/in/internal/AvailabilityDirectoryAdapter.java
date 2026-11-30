@@ -6,8 +6,10 @@ import com.carrental.availability.api.Period;
 import com.carrental.availability.api.ReservationRef;
 import com.carrental.availability.api.ExpiredHoldRef;
 import com.carrental.availability.api.HoldExpiryResult;
+import com.carrental.availability.application.command.ExtendReservationHoldCommand;
 import com.carrental.availability.application.command.ExpireReservationHoldCommand;
 import com.carrental.availability.application.query.ListExpiredReservationHoldsQuery;
+import com.carrental.availability.application.port.in.ExtendReservationHoldUseCase;
 import com.carrental.availability.application.port.in.ExpireReservationHoldUseCase;
 import com.carrental.availability.application.port.in.ListExpiredReservationHoldsUseCase;
 import com.carrental.availability.application.command.BlockReservationCommand;
@@ -34,6 +36,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -59,6 +62,7 @@ class AvailabilityDirectoryAdapter implements AvailabilityDirectory {
     private final ListBusyVehiclesUseCase queries;
     private final ListExpiredReservationHoldsUseCase expiredHolds;
     private final ExpireReservationHoldUseCase expiry;
+    private final ExtendReservationHoldUseCase extensions;
 
     /** Nhận các cổng đầu vào; không phụ thuộc port ghi/đọc hoặc adapter persistence. */
     AvailabilityDirectoryAdapter(
@@ -66,7 +70,8 @@ class AvailabilityDirectoryAdapter implements AvailabilityDirectory {
             ConfirmReservationUseCase confirmations, ReleaseReservationUseCase releases,
             MarkReservationInUseUseCase departures, CompleteReservationUseCase completions,
             ListBusyVehiclesUseCase queries, MoveComplianceHoldStartUseCase complianceMoves,
-            ListExpiredReservationHoldsUseCase expiredHolds, ExpireReservationHoldUseCase expiry
+            ListExpiredReservationHoldsUseCase expiredHolds, ExpireReservationHoldUseCase expiry,
+            ExtendReservationHoldUseCase extensions
     ) {
         this.holds = holds;
         this.blocks = blocks;
@@ -78,6 +83,13 @@ class AvailabilityDirectoryAdapter implements AvailabilityDirectory {
         this.complianceMoves = complianceMoves;
         this.expiredHolds = expiredHolds;
         this.expiry = expiry;
+        this.extensions = extensions;
+    }
+
+    /** BR-238: chuyển tham số nội bộ, không đọc cấu hình hay đồng hồ riêng. */
+    @Override
+    public Optional<Instant> extendHold(String reservationCode, Instant declaredAt, Duration frozenDuration) {
+        return extensions.extend(ExtendReservationHoldCommand.from(reservationCode, declaredAt, frozenDuration));
     }
 
     /** Chỉ tạo query, không nhả chỗ hoặc thay mốc bằng đồng hồ riêng. */
@@ -112,6 +124,11 @@ class AvailabilityDirectoryAdapter implements AvailabilityDirectory {
     @Override
     public void confirm(String reservationCode) {
         confirmations.confirm(ConfirmReservationCommand.from(reservationCode));
+    }
+
+    @Override
+    public void confirm(String reservationCode, Instant recordedAt) {
+        confirmations.confirm(new ConfirmReservationCommand(reservationCode, java.util.Objects.requireNonNull(recordedAt)));
     }
 
     /** Chuyển mã reservation sang use case nhả chỗ, không tự sửa trạng thái. */

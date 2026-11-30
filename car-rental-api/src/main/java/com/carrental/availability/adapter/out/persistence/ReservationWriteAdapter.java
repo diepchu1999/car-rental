@@ -2,6 +2,7 @@ package com.carrental.availability.adapter.out.persistence;
 
 import com.carrental.availability.application.port.out.ReservationOverlapException;
 import com.carrental.availability.application.port.out.WriteReservationPort;
+import com.carrental.availability.domain.HoldExtension;
 import com.carrental.availability.domain.Reservation;
 import com.carrental.availability.domain.ReservationStatus;
 import com.carrental.shared.sql.SqlLoader;
@@ -26,6 +27,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -53,6 +55,7 @@ class ReservationWriteAdapter implements WriteReservationPort {
     private final String updateStatusSql;
     private final String moveComplianceHoldStartSql;
     private final String releaseExpiredHoldSql;
+    private final String extendHoldSql;
     private final TransactionTemplate nestedWrite;
 
     /**
@@ -73,6 +76,7 @@ class ReservationWriteAdapter implements WriteReservationPort {
         this.updateStatusSql = sqlLoader.load(ReservationSqlPaths.UPDATE_STATUS);
         this.moveComplianceHoldStartSql = sqlLoader.load(ReservationSqlPaths.MOVE_COMPLIANCE_HOLD_START);
         this.releaseExpiredHoldSql = sqlLoader.load(ReservationSqlPaths.RELEASE_EXPIRED_HOLD);
+        this.extendHoldSql = sqlLoader.load(ReservationSqlPaths.EXTEND_HOLD);
         this.nestedWrite = new TransactionTemplate(transactionManager);
         this.nestedWrite.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
@@ -204,6 +208,22 @@ class ReservationWriteAdapter implements WriteReservationPort {
                 "Expected to move zero or one compliance hold, but got: " + affected);
     }
 
+
+    /** BR-238: giữ nguyên tham số qua retry; không tự commit, không đọc hay tính lại TTL. */
+    @Override
+    public Optional<Instant> extendHold(String code, HoldExtension extension) {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(extension, "extension");
+        var parameters = new MapSqlParameterSource().addValue("code", code, Types.VARCHAR)
+                .addValue("declaredAt", toOffsetDateTime(extension.declaredAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("holdExpiresAt", toOffsetDateTime(extension.holdExpiresAt()), Types.TIMESTAMP_WITH_TIMEZONE);
+        var deadlines = executeWrite(() -> jdbcTemplate.queryForList(extendHoldSql, parameters, OffsetDateTime.class));
+        if (deadlines.isEmpty()) return Optional.empty();
+        if (deadlines.size() != 1) throw new IncorrectResultSizeDataAccessException(1, deadlines.size());
+        var deadline = deadlines.getFirst();
+        if (deadline == null) throw new DataRetrievalFailureException("Hold extension returned a null deadline.");
+        return Optional.of(deadline.toInstant());
+    }
 
     /** Ghi đúng một dòng qua cùng helper savepoint/retry; không nhả bằng kết quả đọc ứng viên cũ. */
     @Override

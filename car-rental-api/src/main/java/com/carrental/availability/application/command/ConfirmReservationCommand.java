@@ -2,16 +2,22 @@ package com.carrental.availability.application.command;
 
 import com.carrental.shared.error.DomainException;
 import com.carrental.shared.validation.Validations;
+import java.time.Instant;
 
 /**
  * Yêu cầu xác nhận chỗ giữ còn hạn theo BR-103 và status-flow §2.
  *
  * <p>Chỉ định danh bằng mã khóa lịch, không phải mã đơn thuê.
- * Bên gọi không truyền trạng thái đích hoặc thời điểm chuyển.
+ * Luồng cọc dùng mốc ghi khoản thu của máy chủ; luồng thường lấy đồng hồ tại use case.
  *
  * @param code mã khóa lịch cần thao tác
+ * @param recordedAt thời điểm ghi khoản thu, hoặc null để lấy đồng hồ
  */
-public record ConfirmReservationCommand(String code) {
+public record ConfirmReservationCommand(String code, Instant recordedAt) {
+
+    public ConfirmReservationCommand(String code) {
+        this(code, null);
+    }
 
     /**
      * Kiểm mã có nội dung, giữ nguyên giá trị để không đổi định danh.

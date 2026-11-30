@@ -31,7 +31,7 @@ class BookingTest {
         var restored = new Booking(booking.code(), booking.customerAccountCode(), booking.quoteCode(),
                 booking.vehicleCode(), booking.branchCode(), booking.reservationCode(), START, END,
                 booking.rentalType(), booking.driveMode(), booking.pickupMethod(), booking.price(), booking.rentalTerms(),
-                booking.holdExpiresAt(), BookingStatus.PENDING_PAYMENT, CREATED, CREATED);
+                booking.holdExpiresAt(), BookingStatus.PENDING_PAYMENT, CREATED, CREATED, booking.paymentTerms(), booking.initialHoldExpiresAt(), booking.depositDeclaredAt());
         assertEquals(booking, restored);
     }
 
@@ -53,6 +53,6 @@ class BookingTest {
     /** Tạo cùng fixture nhưng thay đúng giá trị cần kiểm, không thay đổi production vì test. */
     private static Booking create(String code, Instant expiry, Instant created) {
         return Booking.create(code, "TK-OWNER1", "BG-2611-TEST01", "XE-TEST01", "CN-TEST01", "KL-TEST01",
-                START, END, RentalType.DAILY, DriveMode.SELF_DRIVE, PickupMethod.BRANCH, price(), terms(), expiry, created);
+                START, END, RentalType.DAILY, DriveMode.SELF_DRIVE, PickupMethod.BRANCH, price(), terms(), expiry, created, com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
     }
 }

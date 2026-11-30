@@ -24,13 +24,13 @@ abstract class IdentityDatabaseTestSupport {
     @Autowired NamedParameterJdbcTemplate jdbc;
     @Autowired SqlLoader sqlLoader;
 
-    /** Mỗi fixture có mã, subject và số riêng, tránh lỗi trùng không liên quan điều đang kiểm. */
+    /** Dùng dải 096 riêng cho fixture SQL để tránh trùng dải 091 và 092 của JWT thử. */
     MapSqlParameterSource accountParameters() {
         long sequence = SEQUENCE.incrementAndGet();
         return new MapSqlParameterSource()
                 .addValue("code", "TK-%06d".formatted(sequence), Types.VARCHAR)
                 .addValue("subject", "identity-db-test-" + sequence, Types.VARCHAR)
-                .addValue("phone", "+8491%07d".formatted(sequence), Types.VARCHAR)
+                .addValue("phone", "+8496%07d".formatted(sequence), Types.VARCHAR)
                 .addValue("version", null, Types.VARCHAR)
                 .addValue("consentedAt", null, Types.VARCHAR)
                 .addValue("createdAt", AT, Types.VARCHAR);

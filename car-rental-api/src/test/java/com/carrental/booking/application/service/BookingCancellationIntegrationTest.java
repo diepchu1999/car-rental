@@ -11,6 +11,7 @@ import com.carrental.booking.application.view.BookingDetail;
 import com.carrental.booking.domain.Booking;
 import com.carrental.identity.api.CallerRef;
 import com.carrental.identity.adapter.in.internal.ServiceCallerTestScope;
+import com.carrental.payment.api.ReceiptDirectory;
 import com.carrental.shared.error.DomainException;
 import com.carrental.shared.error.ErrorCode;
 import com.carrental.shared.sql.SqlLoader;
@@ -28,11 +29,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.postgresql.util.PSQLException;
+import com.carrental.shared.sql.SensitiveSqlFailure;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -40,6 +40,7 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import static com.carrental.booking.domain.BookingTestFixtures.*;
+import static com.carrental.booking.application.service.BookingRefundTestFixture.Obligation.cancellation;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -59,6 +60,7 @@ class BookingCancellationIntegrationTest {
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private SqlLoader sql;
     @Autowired private PlatformTransactionManager transactions;
+    @Autowired private ReceiptDirectory receipts;
     @MockitoSpyBean private ReadBookingPort reads;
     @MockitoSpyBean private AvailabilityDirectory availability;
     @MockitoBean(name = "applicationClock") private Clock clock;
@@ -80,16 +82,34 @@ class BookingCancellationIntegrationTest {
         assertEquals(BookingDetail.fromBooking(expected), result);
         assertEquals(expected, reads.loadOwned(expected.code(), expected.customerAccountCode()).orElseThrow());
         assertCancelled(fixture.booking(), CANCELLED_AT);
+        assertTrue(refunds().obligations(fixture.booking()).isEmpty());
         var replacement = availability.hold(fixture.vehicleId(), new Period(START, END),
                 terms().turnaroundBuffer(), "DT-2611-REHOLD");
         assertNotEquals(fixture.booking().reservationCode(), replacement.code());
         fixture(fixture.booking().customerAccountCode());
     }
 
-    /** Đã nhả chỗ thật rồi phát sinh lỗi: cả khoá lịch, trạng thái đơn và lịch sử phải rollback. */
+    /** BR-239: gom đúng các khoản nhận thiếu cọc khi khách huỷ, kể cả khi khách chưa lưu ngân hàng. */
     @Test
-    void failureAfterActualReleaseRollsBackBothSchemas() {
+    void commitsCancellationWithRefundOfAllPartialReceipts() {
+        var booking = fixture(null).booking();
+        var ledger = refunds();
+        ledger.recordPartialReceipt(booking, 30);
+        ledger.recordPartialReceipt(booking, 40);
+        when(clock.instant()).thenReturn(CANCELLED_AT);
+
+        cancel(booking, booking.customerAccountCode());
+
+        assertCancelled(booking, CANCELLED_AT);
+        assertEquals(List.of(cancellation(70, "CUSTOMER_CANCELLATION", CANCELLED_AT)), ledger.obligations(booking));
+    }
+
+    /** Đã nhả chỗ thật rồi phát sinh lỗi: cả khoá lịch, trạng thái, lịch sử và nghĩa vụ phải rollback. */
+    @Test
+    void failureAfterActualReleaseRollsBackAllThreeSchemas() {
         var fixture = fixture(null);
+        var ledger = refunds();
+        ledger.recordPartialReceipt(fixture.booking(), 30);
         when(clock.instant()).thenReturn(CANCELLED_AT);
         var failure = new IllegalStateException("Simulated failure after releasing the hold.");
         doAnswer(call -> { call.callRealMethod(); throw failure; })
@@ -97,6 +117,7 @@ class BookingCancellationIntegrationTest {
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> cancel(fixture.booking(), fixture.booking().customerAccountCode())));
         assertPending(fixture.booking());
+        assertTrue(ledger.obligations(fixture.booking()).isEmpty());
         assertEquals(fixture.booking(), reads.loadOwned(fixture.booking().code(), fixture.booking().customerAccountCode()).orElseThrow());
         assertEquals(ErrorCode.VEHICLE_NOT_AVAILABLE, assertThrows(DomainException.class,
                 () -> availability.hold(fixture.vehicleId(), new Period(START, END),
@@ -104,6 +125,12 @@ class BookingCancellationIntegrationTest {
         doCallRealMethod().when(availability).release(fixture.booking().reservationCode());
         cancel(fixture.booking(), fixture.booking().customerAccountCode());
         assertCancelled(fixture.booking(), CANCELLED_AT);
+        assertEquals(List.of(cancellation(30, "CUSTOMER_CANCELLATION", CANCELLED_AT)),
+                ledger.obligations(fixture.booking()));
+    }
+
+    private BookingRefundTestFixture refunds() {
+        return new BookingRefundTestFixture(receipts, jdbc, transactions);
     }
 
     /** Lỗi ghi lịch sử không được để header huỷ một mình; trigger thử cũng rollback cùng transaction. */
@@ -111,14 +138,14 @@ class BookingCancellationIntegrationTest {
     void historyFailureRollsBackCancellation() {
         var fixture = fixture(null);
         when(clock.instant()).thenReturn(CANCELLED_AT);
-        var failure = assertThrows(DataIntegrityViolationException.class,
+        var failure = assertThrows(SensitiveSqlFailure.class,
                 () -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
                     jdbc.getJdbcTemplate().execute(sql.load("sql/booking/install_history_failure_for_adapter_test.sql"));
                     cancel(fixture.booking(), fixture.booking().customerAccountCode());
                 }));
-        var cause = assertInstanceOf(PSQLException.class, failure.getMostSpecificCause());
-        assertEquals("23514", cause.getSQLState());
-        assertEquals("test_booking_history_failure", cause.getServerErrorMessage().getConstraint());
+        var cause = failure;
+        assertEquals("23514", cause.sqlState());
+        assertEquals("test_booking_history_failure", cause.constraint());
         assertPending(fixture.booking());
         verify(availability, never()).release(fixture.booking().reservationCode());
         cancel(fixture.booking(), fixture.booking().customerAccountCode());
@@ -193,14 +220,14 @@ class BookingCancellationIntegrationTest {
         var forged = new Booking(cancelled.code(), "TK-OTHER1", cancelled.quoteCode(), cancelled.vehicleCode(),
                 cancelled.branchCode(), cancelled.reservationCode(), cancelled.startAt(), cancelled.endAt(),
                 cancelled.rentalType(), cancelled.driveMode(), cancelled.pickupMethod(), cancelled.price(),
-                cancelled.rentalTerms(), cancelled.holdExpiresAt(), cancelled.status(), cancelled.createdAt(), cancelled.statusChangedAt());
+                cancelled.rentalTerms(), cancelled.holdExpiresAt(), cancelled.status(), cancelled.createdAt(), cancelled.statusChangedAt(), cancelled.paymentTerms(), cancelled.initialHoldExpiresAt(), cancelled.depositDeclaredAt());
         new TransactionTemplate(transactions).executeWithoutResult(status -> assertFalse(writes.cancelPendingByCustomer(forged)));
         assertThrows(IllegalArgumentException.class, () -> new TransactionTemplate(transactions)
                 .executeWithoutResult(status -> writes.cancelPendingByCustomer(original)));
         assertPending(original);
     }
 
-    /** Hai connection đã đọc cùng PENDING: đúng một thắng, một lỗi trạng thái; không lỗi SQL/deadlock lọt ra. */
+    /** Hai connection cùng tranh khoá đơn: đúng một thắng, một lỗi trạng thái; không lỗi SQL/deadlock lọt ra. */
     @Test
     void concurrentCancellationsHaveExactlyOneWinner() throws Exception {
         var fixture = fixture(null);
@@ -208,11 +235,10 @@ class BookingCancellationIntegrationTest {
         var barrier = new CyclicBarrier(2);
         Set<Integer> connections = new ConcurrentSkipListSet<>();
         doAnswer(call -> {
-            Object result = call.callRealMethod();
             connections.add(jdbc.queryForObject(sql.load("sql/booking/read_connection_for_cancellation_test.sql"), Map.of(), Integer.class));
             barrier.await(10, TimeUnit.SECONDS);
-            return result;
-        }).when(reads).loadOwned(fixture.booking().code(), fixture.booking().customerAccountCode());
+            return call.callRealMethod();
+        }).when((ReadBookingPort) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reads)).loadOwnedForUpdate(fixture.booking().code(), fixture.booking().customerAccountCode());
         var pool = Executors.newFixedThreadPool(2);
         List<Object> results;
         try {
@@ -222,7 +248,7 @@ class BookingCancellationIntegrationTest {
         } finally {
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
-            doCallRealMethod().when(reads).loadOwned(fixture.booking().code(), fixture.booking().customerAccountCode());
+            doCallRealMethod().when((ReadBookingPort) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reads)).loadOwnedForUpdate(fixture.booking().code(), fixture.booking().customerAccountCode());
         }
         assertEquals(2, connections.size());
         assertEquals(1, results.stream().filter(BookingDetail.class::isInstance).count(), results.toString());
@@ -232,8 +258,7 @@ class BookingCancellationIntegrationTest {
         assertEquals(DomainException.Category.RULE_VIOLATION, failure.category());
         assertCancelled(fixture.booking(), CANCELLED_AT);
         verify(availability).release(fixture.booking().reservationCode());
-        // Phép thử đảo: tạm bỏ điều kiện status = 'PENDING_PAYMENT' trong SQL huỷ.
-        // Test phải đỏ vì bên thua ghi trùng lịch sử (23505), không còn lỗi domain mong đợi; khôi phục ngay.
+        // Bỏ cả kiểm trạng thái domain và CAS SQL sẽ làm bên thua gặp unique lịch sử thay vì lỗi domain.
     }
 
     /** Tạo giữ chỗ thật rồi ghi fixture đơn trong cùng transaction, không cần sửa dữ liệu local. */
@@ -247,7 +272,7 @@ class BookingCancellationIntegrationTest {
             var template = booking();
             var value = Booking.create("DT-2611-" + suffix, account, "BG-2611-" + suffix,
                     "XE-" + suffix, "CN-TEST01", reference.code(), START, END, template.rentalType(),
-                    template.driveMode(), template.pickupMethod(), price(), terms(), reference.holdExpiresAt(), clock.instant());
+                    template.driveMode(), template.pickupMethod(), price(), terms(), reference.holdExpiresAt(), clock.instant(), com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
             assertTrue(writes.insert(value));
             return new Fixture(value, vehicleId);
         });

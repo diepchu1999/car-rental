@@ -95,6 +95,46 @@ Giữ nguyên và sao lưu an toàn cặp khoá cùng phiên bản qua restart: 
 bản mã cũ hoặc đối chiếu hash cũ. Chưa hỗ trợ xoay vòng khoá; không tự tăng phiên bản để thử.
 Không gửi khoá vào chat, log hay commit. Test dùng khoá giả riêng, không đọc khoá trong `.env`.
 
+**Tài khoản ngân hàng khách (BR-214):** đặt `CAR_RENTAL_BANK_ACCOUNT_KEY_VERSION=1` và sinh
+một khoá mới bằng `openssl rand -base64 32`, lưu vào `CAR_RENTAL_BANK_ACCOUNT_ENCRYPTION_KEY`
+trong `.env`. Khoá phải khác hai khoá giấy tờ; nạp cả hai biến vào run configuration IntelliJ
+hoặc shell chạy backend. Thiếu/sai khoá thì backend không khởi động. Giữ nguyên, sao lưu an toàn
+khoá và phiên bản qua restart; chưa hỗ trợ xoay vòng. Không gửi khoá vào chat/log hoặc commit.
+Khách dùng `GET`/`PUT /api/v1/client/accounts/me/bank-account` để xem/thay thế thông tin của mình.
+Mã ngân hàng, số tài khoản và tên chủ được mã hoá chung; query có tham số được che cả ở `sql-log`.
+Local chỉ dùng tài khoản ngân hàng giả. Collection `postman/task-10-payment.postman_collection.json`
+có hướng dẫn và kiểm tra tự động; PUT thay thông tin hiện tại của tài khoản thử.
+
+**Tài khoản công ty nhận cọc (BR-240):** trước khi khởi động backend, đặt ba biến
+`CAR_RENTAL_PAYMENT_COMPANY_BANK_CODE`, `CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_NUMBER` và
+`CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_HOLDER` trong `.env`, rồi nạp file này vào run configuration IntelliJ.
+Thiếu/rỗng hoặc có ký tự điều khiển làm startup thất bại. Local chỉ dùng tài khoản **giả**, ví dụ:
+
+```dotenv
+CAR_RENTAL_PAYMENT_COMPANY_BANK_CODE=LOCAL-TEST-BANK
+CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_NUMBER=0000123456
+CAR_RENTAL_PAYMENT_COMPANY_ACCOUNT_HOLDER=LOCAL TEST COMPANY
+CAR_RENTAL_PAYMENT_DECLARED_HOLD_DURATION=PT12H
+```
+
+Đơn mới lưu bản sao tài khoản công ty và thời lượng giữ thêm (BR-238, mặc định 12 giờ);
+đổi cấu hình rồi restart chỉ áp cho đơn tạo sau đó. `depositTransfer` trong chi tiết đơn cho biết
+tài khoản nhận, đúng số cọc và nội dung chuyển là mã đơn. Đơn cũ thiếu bản sao trả `depositTransfer: null`,
+vẫn đọc/huỷ được; không tự điền tài khoản hiện tại vào lịch sử. Lấy hướng dẫn không xác nhận đã nhận tiền.
+Khách báo đã chuyển bằng `POST /api/v1/client/bookings/{code}/deposit-declarations` khi đơn còn chờ,
+còn hạn và đã đăng ký ngân hàng. Cọc chuyển `DECLARED`, hạn mới bằng `depositDeclaredAt` cộng thời lượng
+đã đóng băng; chỉ một lần, chưa phải xác nhận đã nhận tiền. GET đơn trả hạn mới; phát lại yêu cầu tạo đơn
+vẫn trả hạn ban đầu.
+
+Kế toán ghi khoản thực nhận bằng `POST /api/v1/admin/bookings/{code}/receipts` với `Idempotency-Key`.
+Đủ cọc trong hạn chuyển cả đơn và khoá lịch sang `CONFIRMED`. Tiền thừa hoặc tiền nhận sau huỷ
+được ghi thành khoản phải hoàn. Xem [API thanh toán](car-rental-docs/vi/api/payment.md) và collection
+[payment](postman/task-10-payment.postman_collection.json) để chạy thử theo vai trên dữ liệu local.
+Để ghi nhận hoàn tiền, kế toán lấy thông tin chuyển khoản cho khoản phải hoàn, chuyển thủ công rồi
+dùng mã bản sao đã nhận khi đánh dấu **Đã hoàn**. Xem [luồng hoàn tiền](car-rental-docs/vi/api/payment.md#chuẩn-bị-chuyển-khoản-hoàn).
+Kế toán xem [đơn chờ xác nhận cọc](car-rental-docs/vi/api/booking.md#hàng-chờ-xác-nhận-cọc) và
+[khoản chờ hoàn](car-rental-docs/vi/api/payment.md#hàng-chờ-khoản-phải-hoàn) theo từng trang.
+
 **Bảng hạng GPLX (BR-128):** khai báo tại `car-rental.identity.license-classes` trong
 `car-rental-api/src/main/resources/application.yml`: `cutover-date` hiện là `2025-01-01`,
 `before-cutover` dành cho GPLX cấp trước mốc, `from-cutover` dành cho GPLX cấp đúng hoặc sau mốc.
@@ -499,7 +539,7 @@ không dùng mã đơn. Kết quả tra cứu rảnh không bảo đảm giữ �
 Theo BR-103, backend tự chuyển `HELD` thành `RELEASED` khi `hold_expires_at` đã đến hạn.
 Job luôn được đăng ký, không có công tắc tắt; dùng `applicationClock` chung và không tính lại TTL từ cấu hình hiện tại.
 Với đơn chờ trả cọc, job chuyển đơn thành `CANCELLED`, ghi lịch sử `HOLD_EXPIRED` với tác nhân hệ thống,
-và nhả hold trong cùng transaction của dòng đó. Không thay giá đã đóng băng hoặc xử lý tiền.
+ghi khoản phải hoàn nếu đã nhận tiền, và nhả giữ chỗ trong cùng transaction của dòng đó (BR-215, BR-239).
 
 Nhịp chạy lấy từ `car-rental.availability.hold-sweep-interval`
 (`CAR_RENTAL_HOLD_SWEEP_INTERVAL`, mặc định `PT30S`). Job đợi một nhịp sau khởi động;
@@ -508,7 +548,7 @@ Nhịp phải lớn hơn không. Đây là cấu hình vận hành, không đi q
 
 `BookingHoldExpiryScheduler` xử lý mỗi dòng bằng transaction riêng. Câu ghi kiểm lại trạng thái
 và hạn đã lưu, nên hai instance hoặc khách huỷ cùng lúc chỉ có một lịch sử chuyển trạng thái.
-Dòng lỗi rollback cả đơn, lịch sử và nhả chỗ; log có `Failure summary:`, mã đơn/hold, `job-UUID`
+Dòng lỗi rollback cả đơn, lịch sử, khoản phải hoàn và nhả chỗ. Log có `Failure summary:`, mã đơn/hold, `job-UUID`
 và tên job. Các dòng khác vẫn tiếp tục, dòng lỗi được thử lại ở lượt sau. Lỗi đọc danh sách
 được scheduler ghi nhận và thử lại lượt định kỳ sau.
 

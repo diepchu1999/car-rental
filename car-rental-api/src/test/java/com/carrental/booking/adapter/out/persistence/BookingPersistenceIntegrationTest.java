@@ -12,11 +12,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.postgresql.util.PSQLException;
+import com.carrental.shared.sql.SensitiveSqlFailure;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -48,7 +47,7 @@ class BookingPersistenceIntegrationTest {
         var template = booking("PERS01", "TK-PERS01", CREATED);
         var expected = Booking.create(template.code(), template.customerAccountCode(), template.quoteCode(), template.vehicleCode(),
                 template.branchCode(), template.reservationCode(), START, END.plusSeconds(86400), template.rentalType(),
-                template.driveMode(), template.pickupMethod(), price, terms, template.holdExpiresAt(), CREATED);
+                template.driveMode(), template.pickupMethod(), price, terms, template.holdExpiresAt(), CREATED, com.carrental.booking.domain.BookingTestFixtures.paymentTerms());
         inTransaction(() -> assertTrue(writes.insert(expected)));
         assertEquals(expected, reads.loadOwned(expected.code(), expected.customerAccountCode()).orElseThrow());
         assertTrue(reads.loadOwned(expected.code(), "TK-OTHER1").isEmpty());
@@ -79,10 +78,9 @@ class BookingPersistenceIntegrationTest {
         var second = booking("PERS04", "TK-PERS03", CREATED);
         inTransaction(() -> assertTrue(writes.insert(first)));
         var failure = assertThrows(PendingBookingExistsException.class, () -> inTransaction(() -> writes.insert(second)));
-        var dataFailure = assertInstanceOf(DataIntegrityViolationException.class, failure.getCause());
-        var postgres = assertInstanceOf(PSQLException.class, dataFailure.getMostSpecificCause());
-        assertEquals("23505", postgres.getSQLState());
-        assertEquals("uq_booking_pending_customer", postgres.getServerErrorMessage().getConstraint());
+        var postgres = assertInstanceOf(SensitiveSqlFailure.class, failure.getCause());
+        assertEquals("23505", postgres.sqlState());
+        assertEquals("uq_booking_pending_customer", postgres.constraint());
         assertCounts(second.code(), 0, 0, 0);
     }
 
@@ -94,12 +92,12 @@ class BookingPersistenceIntegrationTest {
         var second = new Booking(template.code(), template.customerAccountCode(), template.quoteCode(), template.vehicleCode(),
                 template.branchCode(), first.reservationCode(), template.startAt(), template.endAt(), template.rentalType(),
                 template.driveMode(), template.pickupMethod(), template.price(), template.rentalTerms(), template.holdExpiresAt(),
-                template.status(), template.createdAt(), template.statusChangedAt());
+                template.status(), template.createdAt(), template.statusChangedAt(), template.paymentTerms(), template.initialHoldExpiresAt(), template.depositDeclaredAt());
         inTransaction(() -> writes.insert(first));
-        var failure = assertThrows(DataIntegrityViolationException.class, () -> inTransaction(() -> writes.insert(second)));
-        var cause = assertInstanceOf(PSQLException.class, failure.getMostSpecificCause());
-        assertEquals("23505", cause.getSQLState());
-        assertEquals("uq_booking_reservation_code", cause.getServerErrorMessage().getConstraint());
+        var failure = assertThrows(SensitiveSqlFailure.class, () -> inTransaction(() -> writes.insert(second)));
+        var cause = failure;
+        assertEquals("23505", cause.sqlState());
+        assertEquals("uq_booking_reservation_code", cause.constraint());
         assertCounts(second.code(), 0, 0, 0);
     }
 
@@ -107,13 +105,13 @@ class BookingPersistenceIntegrationTest {
     @Test
     void historyFailureRollsBackEntireAggregate() {
         var value = booking("PERS07", "TK-PERS07", CREATED);
-        var failure = assertThrows(DataIntegrityViolationException.class, () -> inTransaction(() -> {
+        var failure = assertThrows(SensitiveSqlFailure.class, () -> inTransaction(() -> {
             jdbc.getJdbcTemplate().execute(sql.load("sql/booking/install_history_failure_for_adapter_test.sql"));
             writes.insert(value);
         }));
-        var cause = assertInstanceOf(PSQLException.class, failure.getMostSpecificCause());
-        assertEquals("23514", cause.getSQLState());
-        assertEquals("test_booking_history_failure", cause.getServerErrorMessage().getConstraint());
+        var cause = failure;
+        assertEquals("23514", cause.sqlState());
+        assertEquals("test_booking_history_failure", cause.constraint());
         assertCounts(value.code(), 0, 0, 0);
         inTransaction(() -> assertTrue(writes.insert(value)));
         assertCounts(value.code(), 1, 1, 1);

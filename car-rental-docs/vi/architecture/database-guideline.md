@@ -28,6 +28,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;     -- hash số định danh
 | Khoá lịch | `KL-<6>` | `KL-5HV2QN` |
 | Giấy tờ khách (một lần nộp) | `GT-<6>` | `GT-7PZ2KD` |
 | Lượt tải ảnh giấy tờ | `AN-<6>` | `AN-3WQ9TL` |
+| Khoản tiền (đã nhận, phải hoàn, đã hoàn) | `TT-<yymm>-<8>` | `TT-2611-4M2XK9PQ` |
 | Báo giá | `BG-<yymm>-<6>` | `BG-2610-7QW3ZR` |
 | Đơn thuê | `DT-<yymm>-<6>` | `DT-2608-3XK9PQ` |
 | Thanh toán | `TT-<yymm>-<8>` | `TT-2608-4M2XK9PQ` |
@@ -36,6 +37,10 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;     -- hash số định danh
 | Chi trả đối tác | `CT-<yymm>-<6>` | `CT-2608-5NM8XV` |
 
 Mã sinh ở tầng application, có ràng buộc `UNIQUE`.
+
+**Ngoại lệ — tham chiếu dùng một lần:** thứ không phải aggregate, chỉ để buộc một thao tác sau vào đúng dữ liệu
+đã hiển thị trước đó (ví dụ bản sao tài khoản đích khi hoàn tiền, Task 10), được dùng **UUID ngẫu nhiên** làm
+tham chiếu công khai. Khoá chính vẫn là `BIGINT`; UUID không đoán được nên không mời dò.
 
 Khoá lịch không kèm `<yymm>` dù là dữ liệu giao dịch: bản ghi đã mang sẵn `period`, nên tháng tạo
 không cho người đọc thêm thông tin gì.
