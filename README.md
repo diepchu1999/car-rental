@@ -448,6 +448,22 @@ mvn -Dtest=OpenApiContractIntegrationTest -Dopenapi.update=true test
 Xem diff của đặc tả trước khi commit. Lượt kiểm thông thường tự so sánh đặc tả sinh từ code với file
 đã lưu và báo đường dẫn JSON bị lệch.
 
+### Workspace frontend
+
+Từ thư mục gốc, dùng Node.js phiên bản trong `.nvmrc` và pnpm phiên bản trong `package.json`.
+Nếu dùng nvm, chạy `nvm install` và `nvm use` tại thư mục gốc. Cài pnpm bằng
+`npm install --global pnpm@11.25.0`, rồi kiểm tra phiên bản bằng `node --version` và `pnpm --version`.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm generate:api
+```
+
+`pnpm generate:api` đọc `car-rental-api/openapi/openapi.json` đã lưu trong repo và sinh kiểu vào
+`web-shared/src/api/generated/schema.ts`. Chạy lại lệnh này sau khi cập nhật đặc tả.
+`pnpm check:api` kiểm kiểu đã sinh còn khớp đặc tả. Các kiểm tra workspace chạy bằng
+`pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` và `pnpm build`.
+
 ### Log
 
 Theo [security-guideline §3](car-rental-docs/vi/architecture/security-guideline.md#3-dữ-liệu-nhạy-cảm),

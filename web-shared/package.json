@@ -1,0 +1,25 @@
+{
+  "name": "@car-rental/web-shared",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate:api": "openapi-typescript ../car-rental-api/openapi/openapi.json -o src/api/generated/schema.ts",
+    "check:api": "pnpm run generate:api --check",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "keycloak-js": "26.2.5",
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "vitest": "5.1.2"
+  }
+}

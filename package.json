@@ -1,0 +1,25 @@
+{
+  "name": "car-rental",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "26.3.0",
+    "pnpm": "11.25.0"
+  },
+  "scripts": {
+    "generate:api": "pnpm --filter @car-rental/web-shared generate:api",
+    "check:api": "pnpm --filter @car-rental/web-shared check:api",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "pnpm -r run lint",
+    "format": "prettier --write package.json pnpm-workspace.yaml eslint.config.mjs tsconfig.base.json customer-web admin-web web-shared",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml eslint.config.mjs tsconfig.base.json customer-web admin-web web-shared",
+    "test": "pnpm -r run test",
+    "build": "pnpm -r run build"
+  },
+  "devDependencies": {
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

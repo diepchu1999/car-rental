@@ -1,0 +1,4 @@
+**/dist/
+**/coverage/
+web-shared/src/api/generated/
+pnpm-lock.yaml
