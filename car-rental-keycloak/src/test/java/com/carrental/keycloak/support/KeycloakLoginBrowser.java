@@ -45,9 +45,20 @@ public final class KeycloakLoginBrowser implements AutoCloseable {
 
     /** Tham số bổ sung chỉ ở test giao thức, ví dụ kc_action hoặc thử thiếu PKCE; không sửa server. */
     public void start(String clientId, Map<String, String> extra) throws Exception {
-        client = clientId;
-        redirectUri = "security-admin-console".equals(client)
+        URI callbackUri = "security-admin-console".equals(clientId)
                 ? base.resolve("/admin/car-rental/console/") : CALLBACK;
+        start(clientId, callbackUri, extra);
+    }
+
+    /** Gọi authorization endpoint như keycloak-js và dừng ở callback chính xác của app. */
+    public void startWeb(String clientId, boolean passive) throws Exception {
+        start(clientId, webOrigin(clientId).resolve("/auth/callback"),
+                passive ? Map.of("prompt", "none") : Map.of());
+    }
+
+    private void start(String clientId, URI callbackUri, Map<String, String> extra) throws Exception {
+        client = clientId;
+        redirectUri = callbackUri;
         verifier = UUID.randomUUID().toString() + UUID.randomUUID();
         state = UUID.randomUUID().toString();
         callback = null;
@@ -60,6 +71,28 @@ public final class KeycloakLoginBrowser implements AutoCloseable {
         fields.putAll(extra);
         navigate(http.send(request(base.resolve("/realms/car-rental/protocol/openid-connect/auth?" + form(fields)))
                 .GET().build(), HttpResponse.BodyHandlers.ofString()));
+    }
+
+    /** Đăng xuất qua endpoint chuẩn, giữ cookie jar để kiểm lượt check-sso kế tiếp của cùng trình duyệt. */
+    public void logoutWeb(JsonNode tokens) throws Exception {
+        String idToken = tokens.path("id_token").asText();
+        assertFalse(idToken.isBlank(), "Expected ID token for RP-initiated logout.");
+        redirectUri = webOrigin(client).resolve("/");
+        state = UUID.randomUUID().toString();
+        callback = null;
+        var fields = Map.of("id_token_hint", idToken, "post_logout_redirect_uri", redirectUri.toString(),
+                "state", state);
+        navigate(http.send(request(base.resolve("/realms/car-rental/protocol/openid-connect/logout?" + form(fields)))
+                .GET().build(), HttpResponse.BodyHandlers.ofString()));
+        assertNotNull(callback, "Expected registered logout redirect.");
+    }
+
+    private static URI webOrigin(String clientId) {
+        return switch (clientId) {
+            case "customer-web" -> URI.create("http://localhost:5173");
+            case "admin-web" -> URI.create("http://localhost:5174");
+            default -> throw new IllegalArgumentException("Expected a web client.");
+        };
     }
 
     /** Gửi tới action URL do Keycloak cấp, giữ hidden input và không tự đánh dấu checkbox đồng ý. */

@@ -85,7 +85,7 @@ final class KeycloakCustomerAccounts implements CustomerAccounts {
     }
 
     /** Không tự chữa bằng chứng thiếu nửa hoặc sai định dạng bằng phiên bản/thời điểm hiện tại. */
-    private static boolean hasConsent(UserModel user) {
+    static boolean hasConsent(UserModel user) {
         String version = user.getFirstAttribute(TERMS_VERSION);
         String at = user.getFirstAttribute(CONSENTED_AT);
         if (version == null && at == null) return false;

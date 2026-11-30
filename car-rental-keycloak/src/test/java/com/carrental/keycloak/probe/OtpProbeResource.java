@@ -88,6 +88,16 @@ public final class OtpProbeResource {
         return "aged|" + lastFailure;
     }
 
+    /** Dịch đồng hồ của container test riêng để Keycloak tự áp hạn phiên đã cấu hình. */
+    @POST @Path("offset-session-clock")
+    public String offsetSessionClock(@HeaderParam("X-Test-Probe") String secret,
+                                     @FormParam("pastExpiration") boolean pastExpiration) {
+        authorize(secret);
+        var realm = session.getContext().getRealm();
+        Time.setOffset(pastExpiration ? realm.getSsoSessionMaxLifespan() + 300 : 0);
+        return pastExpiration ? "past-expiration" : "clock-restored";
+    }
+
     /** Fixture chỉ hoạt động với secret ngẫu nhiên do test giữ, ngay cả trong container cô lập. */
     private void authorize(String actual) {
         String expected = System.getenv("OTP_TEST_PROBE_SECRET");

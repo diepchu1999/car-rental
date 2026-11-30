@@ -95,6 +95,97 @@ class KeycloakLoginIT {
         }
     }
 
+    /** F5 dùng lại phiên khách, giữ bằng chứng đồng ý và không tạo challenge để gửi SMS mới. */
+    @Test void resumesCustomerWebAfterReloadWithoutIssuingAnotherOtp() throws Exception {
+        try (var browser = browser()) {
+            browser.startWeb("customer-web", true);
+            assertLoginRequired(browser);
+            browser.startWeb("customer-web", false);
+            browser.submit(Map.of("action", "send", "phone", "+84912340005"));
+            verifySms(browser);
+            acceptTerms(browser);
+            var original = KeycloakLoginBrowser.claims(browser.exchange());
+            long issued = challengeCount();
+
+            browser.startWeb("customer-web", true);
+            var restored = KeycloakLoginBrowser.claims(browser.exchange());
+            assertEquals(original.path("sub"), restored.path("sub"));
+            assertEquals(original.path("sid"), restored.path("sid"));
+            assertEquals("customer-web", restored.path("azp").asText());
+            assertRoles(restored, "CUSTOMER");
+            assertEquals(original.path("terms_version"), restored.path("terms_version"));
+            assertEquals(original.path("consented_at"), restored.path("consented_at"));
+            assertEquals(issued, challengeCount(), "F5 must not issue a new OTP challenge.");
+        }
+    }
+
+    /** Cùng tài khoản hai vai, mỗi trình duyệt đã hoàn tất một luồng và chỉ khôi phục đúng client đó. */
+    @Test void isolatesEstablishedWebSessionsForAnAccountWithBothRoles() throws Exception {
+        String phone = "+84910000001";
+        try (var employeeBrowser = browser(); var customerBrowser = browser()) {
+            employeeBrowser.startWeb("admin-web", false);
+            employeeBrowser.submit(Map.of("username", phone, "password",
+                    server.loginSecret("CAR_RENTAL_LOCAL_ADMIN_PASSWORD")));
+            String employeeChallenge = employeeBrowser.challengeId();
+            verifySms(employeeBrowser);
+            changePassword(employeeBrowser, replacementPassword());
+            var employee = KeycloakLoginBrowser.claims(employeeBrowser.exchange());
+            ageSend(employeeChallenge);
+
+            customerBrowser.startWeb("customer-web", false);
+            customerBrowser.submit(Map.of("action", "send", "phone", phone));
+            verifySms(customerBrowser);
+            acceptTerms(customerBrowser);
+            var customer = KeycloakLoginBrowser.claims(customerBrowser.exchange());
+            assertEquals(employee.path("sub"), customer.path("sub"));
+            assertRoles(employee, "ADMIN");
+            assertRoles(customer, "CUSTOMER");
+
+            long issued = challengeCount();
+            employeeBrowser.startWeb("customer-web", true);
+            assertLoginRequired(employeeBrowser);
+            customerBrowser.startWeb("admin-web", true);
+            assertLoginRequired(customerBrowser);
+
+            employeeBrowser.startWeb("admin-web", true);
+            var restored = KeycloakLoginBrowser.claims(employeeBrowser.exchange());
+            assertEquals(employee.path("sub"), restored.path("sub"));
+            assertEquals(employee.path("sid"), restored.path("sid"));
+            assertEquals("admin-web", restored.path("azp").asText());
+            assertRoles(restored, "ADMIN");
+            assertEquals(issued, challengeCount(), "Passive requests must not issue an OTP.");
+        }
+    }
+
+    /** Logout đầy đủ kết thúc phiên; khởi động lại phải qua OTP lần nữa. */
+    @Test void requiresCustomerOtpAgainAfterWebLogout() throws Exception {
+        try (var browser = browser()) {
+            String phone = "+84912340006";
+            browser.startWeb("customer-web", false);
+            browser.submit(Map.of("action", "send", "phone", phone));
+            String challenge = browser.challengeId();
+            verifySms(browser);
+            acceptTerms(browser);
+            var tokens = browser.exchange();
+            var original = KeycloakLoginBrowser.claims(tokens);
+            browser.logoutWeb(tokens);
+
+            long issued = challengeCount();
+            browser.startWeb("customer-web", true);
+            assertLoginRequired(browser);
+            assertEquals(issued, challengeCount());
+            ageSend(challenge);
+            browser.startWeb("customer-web", false);
+            browser.assertForm("#car-rental-phone-form");
+            browser.submit(Map.of("action", "send", "phone", phone));
+            assertEquals(issued + 1, challengeCount());
+            verifySms(browser);
+            var next = KeycloakLoginBrowser.claims(browser.exchange());
+            assertEquals(original.path("sub"), next.path("sub"));
+            assertNotEquals(original.path("sid"), next.path("sid"));
+        }
+    }
+
     /** Thiếu/sai mật khẩu, thiếu SMS, mật khẩu ngắn hoặc dùng lại mật khẩu hiện tại đều bị chặn. */
     @Test void employeeNeedsBothFactorsAndMustReplaceTemporaryPassword() throws Exception {
         String phone = "+84910000002";
@@ -225,6 +316,15 @@ class KeycloakLoginIT {
         }
     }
 
+    /** Chỉ redirect đúng của client; app nhân viên không được quay kết quả về callback của khách. */
+    @Test void rejectsOtherWebClientCallback() throws Exception {
+        try (var browser = browser()) {
+            browser.start("admin-web", Map.of("redirect_uri", "http://localhost:5173/auth/callback"));
+            assertEquals(400, browser.status());
+            assertFalse(browser.hasCode());
+        }
+    }
+
     /** Có authorization code hợp lệ vẫn không đổi được token khi verifier không khớp challenge. */
     @Test void mobileAuthorizationCodeRequiresMatchingVerifier() throws Exception {
         try (var browser = browser()) {
@@ -317,6 +417,19 @@ class KeycloakLoginIT {
             assertNotNull(input, "Missing test SQL: " + path);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+    /** Cả lớp chạy tuần tự trong CSDL riêng, nên mọi challenge mới đều thuộc request vừa kiểm. */
+    private long challengeCount() throws Exception {
+        try (var connection = server.connection();
+                var statement = connection.prepareStatement(sql("/sql/otp/count_challenges.sql"));
+                var rows = statement.executeQuery()) {
+            assertTrue(rows.next());
+            return rows.getLong(1);
+        }
+    }
+    private void assertLoginRequired(KeycloakLoginBrowser browser) {
+        assertFalse(browser.hasCode());
+        assertEquals("login_required", browser.authorizationError());
     }
     /** Ảnh chụp trạng thái đã commit; không chứa OTP hay mật khẩu. */
     private record Customer(String id, String termsVersion, String consentedAt, boolean passwordUpdateRequired) { }

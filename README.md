@@ -243,6 +243,43 @@ của Keycloak tạo trong **database `keycloak`**, không thuộc Flyway/backen
 restart không xoá user, không đặt lại mật khẩu và không áp lại nội dung JSON lên realm cũ.
 Nếu local đã có realm `car-rental` từ cấu hình khác, dừng để đối chiếu trước; **không xoá realm hoặc volume**.
 
+#### Cấu hình đăng nhập web trên realm local đã có
+
+Mỗi app khôi phục phiên còn hiệu lực của chính nó khi tải lại trang. Phiên khách cần đã qua OTP
+và có bằng chứng đồng ý điều khoản (BR-120/129). Phiên nhân viên cần đã qua mật khẩu và OTP
+(BR-809). Sau khi cập nhật cấu hình, đăng nhập đầy đủ một lần từ mỗi app để có phiên mới.
+
+1. Build module `car-rental-keycloak` bằng `mvn package -DskipTests` trong IntelliJ **Run Anything**.
+   Từ thư mục gốc, chạy `docker compose up -d --force-recreate keycloak` để nạp provider mới và
+   giữ volume hiện có.
+2. Mở [Keycloak Admin Console](http://localhost:8080/admin/master/console/), đăng nhập quản trị hạ tầng
+   rồi chọn realm **car-rental**. Vào **Authentication → Flows**, dùng **Create flow** tạo hai flow
+   loại **Basic flow** theo bảng. Trong mỗi flow, dùng **Add step** để thêm **Car Rental Web Client Session**
+   trước và đặt **Alternative**. Dùng **Add sub-flow** để thêm subflow loại **Basic flow**, cũng đặt
+   **Alternative**. Thêm các bước dưới subflow theo đúng thứ tự và đặt từng bước **Required**.
+
+   | Flow | Subflow | Các bước trong subflow |
+   |---|---|---|
+   | `car-rental-customer-web` | `car-rental-customer-web-login` | **Car Rental Customer SMS and Consent** |
+   | `car-rental-employee-web` | `car-rental-employee-web-login` | **Car Rental Employee Password** → **Car Rental Employee SMS** |
+
+3. Vào **Clients → chọn client → Settings**. Đặt **Valid redirect URIs** thành hai giá trị
+   `https://oauth.pstmn.io/v1/callback` và callback của app trong bảng. Đặt **Web origins** và
+   **Valid post logout redirect URIs** đúng như bảng rồi lưu.
+
+   | Client | Valid redirect URIs, thêm | Web origins | Valid post logout redirect URIs |
+   |---|---|---|---|
+   | `customer-web` | `http://localhost:5173/auth/callback` | `http://localhost:5173` | `http://localhost:5173/` |
+   | `admin-web` | `http://localhost:5174/auth/callback` | `http://localhost:5174` | `http://localhost:5174/` |
+
+4. Trong **Advanced → Authentication flow overrides → Browser Flow**, chọn `car-rental-customer-web`
+   cho client `customer-web` và `car-rental-employee-web` cho client `admin-web`. Lưu rồi mở lại
+   từng client để kiểm. Browser flow mặc định của realm và binding của `mobile` giữ theo
+   [realm export](infra/keycloak/realm-export.json).
+
+Realm tạo mới từ file export đã có các cấu hình trên. Có thể đối chiếu cách thêm subflow trong
+[Keycloak Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html#creating-flows).
+
 **Phiên đăng nhập local và Postman.** Realm local dùng phiên tối đa **30 ngày** và thời gian
 không hoạt động tối đa **30 ngày**. Access token chỉ **5 phút**; Postman dùng refresh token để lấy
 access token mới, không phải token vô thời hạn. Phiên client kế thừa realm (`clientSessionIdleTimeout=0`,

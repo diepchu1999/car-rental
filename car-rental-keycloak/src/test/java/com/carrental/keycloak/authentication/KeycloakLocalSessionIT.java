@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class KeycloakLocalSessionIT {
     private static final int SESSION_SECONDS = 2_592_000;
-    private final KeycloakOtpContainer server = new KeycloakOtpContainer(true);
+    private final KeycloakOtpContainer server = new KeycloakOtpContainer(true, true);
     private KeycloakLoginBrowser admin;
     private String adminToken;
 
@@ -70,6 +70,57 @@ class KeycloakLocalSessionIT {
             String replacement = "Local-Staff-" + UUID.randomUUID();
             browser.submit(Map.of("password-new", replacement, "password-confirm", replacement));
             assertRefreshRotation(browser, "admin-web", "BRANCH_STAFF", browser.exchange());
+        }
+    }
+
+    /** Phiên nhân viên đã quá hạn không khôi phục được, dù trình duyệt vẫn còn cookie. */
+    @Test void expiredEmployeeWebSessionRequiresPasswordAndOtpAgain() throws Exception {
+        String phone = "+84910000003";
+        try (var browser = new KeycloakLoginBrowser(server.baseUri())) {
+            browser.startWeb("admin-web", false);
+            browser.submit(Map.of("username", phone, "password",
+                    server.loginSecret("CAR_RENTAL_LOCAL_MANAGER_A_PASSWORD")));
+            String challenge = browser.challengeId();
+            verifySms(browser);
+            browser.assertForm("input[name=password-new]");
+            String newPassword = "Expired-session-" + UUID.randomUUID();
+            browser.submit(Map.of("password-new", newPassword, "password-confirm", newPassword));
+            var original = KeycloakLoginBrowser.claims(browser.exchange());
+            String sid = original.path("sid").asText();
+            assertFalse(sid.isBlank());
+            try {
+                assertEquals("past-expiration", server.callInRealm("car-rental", "offset-session-clock",
+                        Map.of("pastExpiration", "true")));
+                browser.startWeb("admin-web", true);
+                assertFalse(browser.hasCode());
+                assertEquals("login_required", browser.authorizationError());
+            } finally {
+                assertEquals("clock-restored", server.callInRealm("car-rental", "offset-session-clock",
+                        Map.of("pastExpiration", "false")));
+            }
+            browser.startWeb("admin-web", false);
+            browser.assertForm("input[name=password]");
+            // Dịch lượt gửi trước ra ngoài cooldown, rồi chứng minh đăng nhập đầy đủ như cũ.
+            ageEmployeeOtp(challenge);
+            browser.submit(Map.of("username", phone, "password", newPassword));
+            browser.assertForm("#car-rental-sms-form");
+            verifySms(browser);
+            var next = KeycloakLoginBrowser.claims(browser.exchange());
+            assertEquals(original.path("sub"), next.path("sub"));
+            assertNotEquals(sid, next.path("sid").asText());
+        }
+    }
+
+    /** Test lưu ID của đúng challenge để lùi cửa sổ gửi riêng, không thay đổi BR-129. */
+    private void ageEmployeeOtp(String challengeId) throws Exception {
+        try (var input = getClass().getResourceAsStream("/sql/otp/age_sends.sql")) {
+            assertNotNull(input);
+            String sql = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            try (var connection = server.connection(); var statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, 61);
+                statement.setString(2, challengeId);
+                assertTrue(statement.executeUpdate() > 0);
+            }
         }
     }
 
