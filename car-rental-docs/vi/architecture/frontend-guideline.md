@@ -20,6 +20,12 @@ React + TypeScript. Hai ứng dụng riêng ở giai đoạn 1.
 | Dùng chung giữa hai app | **pnpm workspace**; gói `web-shared/` chứa client API sinh ra, auth, bảng thông báo lỗi tiếng Việt (§4) |
 | Ngôn ngữ giao diện | **Chỉ tiếng Việt** ở giai đoạn 1 |
 
+**Chốt thêm 30/11/2026:**
+- **Gọi API khi chạy dev qua proxy của Vite** — backend không mở CORS. Keycloak khai báo đúng địa chỉ dev server
+  của từng app (redirect URI, web origin), không dùng ký tự đại diện.
+- **Bảng thông báo lỗi tiếng Việt giữ đồng bộ bằng test:** mã lỗi nào có trong đặc tả OpenAPI mà chưa có câu
+  tiếng Việt thì test frontend đỏ — cùng cách với test đồng bộ bảng mã lỗi ở backend (backend-guideline §5).
+
 ## 2. Cấu trúc
 ```text
 src/

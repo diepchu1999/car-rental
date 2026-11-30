@@ -118,6 +118,12 @@ Backend sinh đặc tả OpenAPI từ code bằng **springdoc** (chốt 15/11/20
 này, không viết tay (frontend-guideline §3). Đặc tả là hợp đồng máy đọc; danh mục `../api/` là hợp đồng người đọc —
 hai thứ phải khớp.
 
+Chốt 30/11/2026:
+- **Chỉ bật endpoint đặc tả ở local**, tắt mặc định ở môi trường khác — đặc tả liệt kê toàn bộ endpoint, cùng lý
+  do với log SQL (security-guideline §3).
+- **File đặc tả commit vào repo**, kèm test backend: đặc tả sinh từ code khác file đã commit thì **build đỏ**.
+  Sinh client không cần chạy backend, và mọi thay đổi API hiện trong diff của PR.
+
 ## 9. Danh mục endpoint
 
 Danh mục endpoint được lưu trong `../api/`, theo từng module.
