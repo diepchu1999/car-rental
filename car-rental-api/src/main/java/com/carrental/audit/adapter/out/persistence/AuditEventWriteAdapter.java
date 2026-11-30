@@ -2,18 +2,20 @@ package com.carrental.audit.adapter.out.persistence;
 
 import com.carrental.audit.application.port.out.WriteAuditEventPort;
 import com.carrental.audit.domain.AuditEvent;
+import com.carrental.audit.domain.BankAccountViewAuditEvent;
 import com.carrental.audit.domain.PaymentReceiptAuditEvent;
 import com.carrental.audit.domain.RefundCompletionAuditEvent;
 import com.carrental.shared.sql.SensitiveSql;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import com.carrental.shared.sql.SqlLoader;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.stereotype.Repository;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
-/** Native SQL append-only, không nuốt lỗi để caller không mở ảnh khi audit chưa được ghi. */
+/** Native SQL append-only. Lỗi ghi audit được trả về để use case chặn dữ liệu nhạy cảm. */
 @Repository
 class AuditEventWriteAdapter implements WriteAuditEventPort {
     private final NamedParameterJdbcTemplate jdbc;
@@ -63,9 +65,22 @@ class AuditEventWriteAdapter implements WriteAuditEventPort {
     /** Kiểm số dòng ghi, không có ON CONFLICT bỏ mất một lượt mở. */
     @Override
     public void insert(AuditEvent event) {
-        int count = jdbc.update(insertSql, Map.of("actor", event.actorAccountCode(), "action", event.action(),
-                "subject", event.subjectAccountCode(), "resource", event.resourceCode(),
-                "at", OffsetDateTime.ofInstant(event.occurredAt(), ZoneOffset.UTC), "requestId", event.requestId()));
+        insertView(event.actorAccountCode(), event.action(), event.subjectAccountCode(), event.resourceCode(),
+                event.occurredAt(), event.requestId());
+    }
+
+    /** Mỗi lượt xem ghi đúng một hàng, kể cả các lượt cùng requestId. */
+    @Override
+    public void insertBankAccountView(BankAccountViewAuditEvent event) {
+        insertView(event.actorAccountCode(), event.action(), event.subjectAccountCode(), event.refundCode(),
+                event.occurredAt(), event.requestId());
+    }
+
+    /** Hai hành động xem chỉ dùng các cột truy vết của audit. */
+    private void insertView(String actor, String action, String subject, String resource, Instant at, String requestId) {
+        int count = jdbc.update(insertSql, Map.of("actor", actor, "action", action,
+                "subject", subject, "resource", resource,
+                "at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC), "requestId", requestId));
         if (count != 1) throw new IllegalStateException("Audit insert did not write exactly one event.");
     }
 }

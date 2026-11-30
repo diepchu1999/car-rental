@@ -59,6 +59,16 @@ class BankAccountApiIntegrationTest {
         assertEquals(json.readTree(updated), success(call(token, "GET", PATH, null)));
     }
 
+    /** BR-214: lượt khách mở tài khoản của mình không ghi nhật ký xem. */
+    @Test void customerReadingOwnBankAccountDoesNotCreateAudit() throws Exception {
+        success(call(token, "PUT", PATH, BODY));
+        var response = call(token, "GET", PATH, null);
+        assertEquals("0000123456", success(response).path("accountNumber").asString());
+        assertEquals(0L, jdbc.queryForObject("""
+                SELECT count(*) FROM audit.audit_event WHERE request_id = :requestId
+                """, Map.of("requestId", response.headers().firstValue("X-Request-Id").orElseThrow()), Long.class));
+    }
+
     /** Client khai accountCode của A không biến B thành A, ở cả đọc lẫn ghi. */
     @Test void ignoresForgedOwnerAndIsolatesCustomers() throws Exception {
         var account = success(call(token, "GET", "/api/v1/client/accounts/me", null));

@@ -1,6 +1,6 @@
 package com.carrental.audit.api;
 
-/** Cổng nhật ký BR-130/213/217 chỉ thêm sự kiện có cấu trúc; không nhận payload tự do. */
+/** Cổng nhật ký BR-130/213/214/217 chỉ thêm sự kiện có cấu trúc. */
 public interface AuditDirectory {
     /**
      * BR-213/217: gọi bên trong transaction ghi khoản thu, sau khi kiểm vai/quyền chi nhánh.
@@ -11,6 +11,9 @@ public interface AuditDirectory {
 
     /** BR-213/215: ghi trong transaction hoàn, thất bại thì rollback cả sổ tiền. */
     void recordRefundCompletion(RefundCompletionAudit completion);
+
+    /** BR-214: ghi từng lượt xem cùng transaction với bản sao đích, kể cả khi trùng requestId. */
+    void recordBankAccountView(BankAccountViewAudit view);
 
     /**
      * Ghi một lần mở view-session và commit độc lập trước khi trả về.

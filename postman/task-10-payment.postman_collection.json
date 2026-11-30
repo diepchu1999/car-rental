@@ -9,7 +9,7 @@
       "key": "t10cRefundCode",
       "value": "",
       "type": "string",
-      "description": "Mã khoản phải hoàn còn chờ để chạy Part 5.1 trên local."
+      "description": "Mã khoản phải hoàn còn chờ để chạy Part 5.1. Part 5.2 C lưu mã mới vào đây."
     },
     {
       "key": "keycloakBaseUrl",
@@ -6267,7 +6267,7 @@
     },
     {
       "name": "Part 5.1 - Mark refund completed (BR-215)",
-      "description": "Local giả. Đặt t10cRefundCode là mã khoản phải hoàn còn chờ với khách đã lưu ngân hàng. Chạy A rồi B bằng Runner.",
+      "description": "Dùng dữ liệu local giả. Part 5.2 C điền t10cRefundCode. Có thể đặt biến bằng mã khoản khác còn chờ của khách đã lưu ngân hàng. Chạy A rồi B bằng Runner, một iteration và bật Keep variable values để giữ mã và hai requestId đối chiếu audit BR-214.",
       "item": [
         {
           "name": "A - ACCOUNTANT prepares and completes refund",
@@ -6374,7 +6374,8 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.variables.unset('t10cIdentityChecked');",
-                      "if(!/^TT-[0-9]{4}-[A-Z0-9]{8}$/.test(pm.collectionVariables.get('t10cRefundCode')||'')){pm.execution.setNextRequest(null);throw new Error('Set the pending refund code in collection Variables: t10cRefundCode.');}"
+                      "if(!/^TT-[0-9]{4}-[A-Z0-9]{8}$/.test(pm.collectionVariables.get('t10cRefundCode')||'')){pm.execution.setNextRequest(null);throw new Error('Run Part 5.2 C with Keep variable values, or set t10cRefundCode to an existing pending refund in collection Variables.');}",
+                      "for (const key of ['t10cFirstBankViewRequestId', 't10cSecondBankViewRequestId']) pm.collectionVariables.unset(key);"
                     ]
                   }
                 },
@@ -6422,7 +6423,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/destination-snapshots",
-                "description": "BR-215: lấy thông tin chuyển và giữ tham chiếu bản sao mã hoá cho đúng khoản phải hoàn."
+                "description": "BR-214/215: mở tài khoản lần đầu, ghi audit và giữ tham chiếu bản sao đích dùng để đánh dấu hoàn."
               },
               "event": [
                 {
@@ -6448,14 +6449,75 @@
                       "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
                       "pm.test('Snapshot matches refund and has destination details',()=>{pm.expect(b.data).to.have.all.keys('destinationReference','refundCode','amount','bankCode','accountNumber','accountHolder');pm.expect(b.data.refundCode).to.equal(pm.collectionVariables.get('t10cRefundCode'));pm.expect(b.data.amount).to.be.above(0);pm.expect(b.data.destinationReference).to.match(/^[a-f0-9-]{36}$/);for(const k of ['bankCode','accountNumber','accountHolder'])pm.expect(b.data[k]).to.be.a('string').and.not.empty;});",
                       "pm.variables.set('t10cDestination',b.data.destinationReference);pm.variables.set('t10cAmount',b.data.amount);",
-                      "pm.variables.set('t10cKey',pm.variables.replaceIn('{{$guid}}'));pm.variables.set('t10cAnotherKey',pm.variables.replaceIn('{{$guid}}'));"
+                      "pm.variables.set('t10cKey',pm.variables.replaceIn('{{$guid}}'));pm.variables.set('t10cAnotherKey',pm.variables.replaceIn('{{$guid}}'));",
+                      "pm.collectionVariables.set('t10cFirstBankViewRequestId', pm.response.headers.get('X-Request-Id'));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "03 - Mark refund completed",
+              "name": "03 - Reopen the same refund destination",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/refunds/{{t10cRefundCode}}/destination-snapshots",
+                "description": "BR-214: mở lại cùng khoản phải hoàn, tạo lượt audit riêng và giữ tham chiếu ban đầu để đánh dấu hoàn."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(!pm.variables.get('t10cIdentityChecked')){pm.execution.setNextRequest(null);throw new Error('Run this folder from request 01 with the same token.');}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                      "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-Id')||'').to.match(/^[A-Za-z0-9-]{1,64}$/));",
+                      "pm.test('Private response is not cached',()=>pm.expect(pm.response.headers.get('Cache-Control')||'').to.include('no-store'));",
+                      "if(pm.response.code!==201){pm.execution.setNextRequest(null);throw new Error('Unexpected HTTP status; inspect the response.');}",
+                      "const b=pm.response.json();",
+                      "pm.test('Response envelope',()=>pm.expect(b).to.have.all.keys('success','data','error'));",
+                      "pm.test('Success envelope',()=>{pm.expect(b.success).to.equal(true);pm.expect(b.error).to.equal(null);});",
+                      "pm.test('Snapshot matches refund and has destination details',()=>{pm.expect(b.data).to.have.all.keys('destinationReference','refundCode','amount','bankCode','accountNumber','accountHolder');pm.expect(b.data.refundCode).to.equal(pm.collectionVariables.get('t10cRefundCode'));pm.expect(b.data.amount).to.be.above(0);pm.expect(b.data.destinationReference).to.match(/^[a-f0-9-]{36}$/);for(const k of ['bankCode','accountNumber','accountHolder'])pm.expect(b.data[k]).to.be.a('string').and.not.empty;});",
+                      "const requestId = pm.response.headers.get('X-Request-Id');",
+                      "pm.test('A second view has its own snapshot and request ID', () => {",
+                      "    pm.expect(b.data.destinationReference).not.to.equal(pm.variables.get('t10cDestination'));",
+                      "    pm.expect(requestId).not.to.equal(pm.collectionVariables.get('t10cFirstBankViewRequestId'));",
+                      "    pm.expect(b.data.amount).to.equal(pm.variables.get('t10cAmount'));",
+                      "});",
+                      "pm.collectionVariables.set('t10cSecondBankViewRequestId', requestId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "04 - Mark refund completed",
               "request": {
                 "method": "POST",
                 "header": [
@@ -6522,7 +6584,7 @@
               ]
             },
             {
-              "name": "04 - Replay completion with same key",
+              "name": "05 - Replay completion with same key",
               "request": {
                 "method": "POST",
                 "header": [
@@ -6588,7 +6650,7 @@
               ]
             },
             {
-              "name": "05 - Reject completion with new key",
+              "name": "06 - Reject completion with new key",
               "request": {
                 "method": "POST",
                 "header": [
@@ -6653,7 +6715,7 @@
               ]
             },
             {
-              "name": "06 - Reject prepare after completion",
+              "name": "07 - Reject prepare after completion",
               "request": {
                 "method": "POST",
                 "header": [
@@ -8030,7 +8092,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/api/v1/admin/refunds/pending?limit=1",
-                "description": "BR-215/232: tìm khoản thừa mới trong hàng chờ."
+                "description": "BR-215/232: tìm khoản thừa mới trong hàng chờ và lưu mã để chạy Part 5.1."
               },
               "event": [
                 {
@@ -8060,6 +8122,7 @@
                       "if(found){",
                       "pm.test('Pending excess refund has frozen deadline',()=>{pm.expect(found).to.have.all.keys('code','bookingCode','branchCode','amount','reason','createdAt','dueAt','calendarIncomplete');pm.expect(found.amount).to.equal(50);pm.expect(found.reason).to.equal('EXCESS_RECEIPT');pm.expect(found.dueAt).to.be.a('string');});",
                       "pm.collectionVariables.set('t10qRefund',found.code);",
+                      "pm.collectionVariables.set('t10cRefundCode',found.code);",
                       "pm.variables.unset('t10qRefundCursor');pm.variables.unset('t10qRefundSeen');",
                       "}else if(p.hasMore){if(!p.nextCursor||p.nextCursor===pm.variables.get('t10qRefundCursor')){pm.execution.setNextRequest(null);throw new Error('Cursor did not advance.');}pm.variables.set('t10qRefundCursor',p.nextCursor);pm.execution.setNextRequest(pm.info.requestId);}else {pm.test('Fixture appears in queue',()=>pm.expect(Boolean(found)).to.equal(true));pm.execution.setNextRequest(null);}"
                     ]

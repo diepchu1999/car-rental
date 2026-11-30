@@ -37,7 +37,8 @@ class AdminRefundController {
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/destination-snapshots")
     public ApiResponse<RefundDestinationResponse> prepare(@PathVariable("code") String code) {
-        return ApiResponse.success(RefundDestinationResponse.fromDomain(destinations.prepare(new PrepareRefundDestinationCommand(code))));
+        return ApiResponse.success(RefundDestinationResponse.fromDomain(destinations.prepare(
+                new PrepareRefundDestinationCommand(code, MDC.get(RequestIdFilter.MDC_KEY)))));
     }
 
     /** Ghi nhận khoản đã chuyển, dùng khoá phát lại và mã truy vết từ biên HTTP. */

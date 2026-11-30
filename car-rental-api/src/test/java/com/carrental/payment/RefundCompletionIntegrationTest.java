@@ -24,6 +24,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -88,6 +90,58 @@ class RefundCompletionIntegrationTest {
     }
 
     @AfterAll static void closeHttp() { HTTP.close(); }
+
+    /** BR-214: cùng khoản và cùng requestId vẫn phải ghi riêng từng lần mở. */
+    @Test
+    void recordsOneBankViewAuditForEachDestinationPreparation() throws Exception {
+        var fixture = fixture();
+        registerBank(fixture, ORIGINAL_ACCOUNT);
+        var accountant = tokens.accountantToken(clock);
+        var actor = success(send("GET", "/api/v1/admin/accounts/me", null, accountant, null), 200)
+                .path("code").asString();
+        String requestId = random();
+        var first = send("POST", path(fixture, "destination-snapshots"), null, accountant, null, requestId);
+        assertEquals(ORIGINAL_ACCOUNT, success(first, 201).path("accountNumber").asString());
+        assertEquals(requestId, first.headers().firstValue("X-Request-Id").orElseThrow());
+        assertEquals(1, bankViewAudits(fixture).size());
+
+        var second = send("POST", path(fixture, "destination-snapshots"), null, accountant, null, requestId);
+        assertEquals(ORIGINAL_ACCOUNT, success(second, 201).path("accountNumber").asString());
+        assertEquals(requestId, second.headers().firstValue("X-Request-Id").orElseThrow());
+        var audits = bankViewAudits(fixture);
+        assertEquals(2, audits.size());
+        for (var row : audits) {
+            assertEquals(actor, row.get("actor_account_code"));
+            assertEquals(fixture.customerCode(), row.get("subject_account_code"));
+            assertEquals(fixture.due().code(), row.get("resource_code"));
+            assertEquals(requestId, row.get("request_id"));
+            assertEquals(true, row.get("at_matches"));
+            assertEquals(true, row.get("metadata_only"));
+        }
+    }
+
+    /** Audit lỗi sau INSERT phải hoàn tác cả hai bản ghi và trả lỗi chung. */
+    @Test
+    void auditFailureRollsBackDestinationAndHidesBankAccount() throws Exception {
+        var fixture = fixture();
+        registerBank(fixture, ORIGINAL_ACCOUNT);
+        doAnswer(call -> {
+            call.callRealMethod();
+            throw new IllegalStateException("Injected failure after bank account view audit.");
+        }).when(audit).recordBankAccountView(any());
+
+        var response = send("POST", path(fixture, "destination-snapshots"), null, tokens.accountantToken(clock), null);
+
+        error(response, 500, "INTERNAL_ERROR");
+        assertFalse(response.body().contains(ORIGINAL_ACCOUNT));
+        assertFalse(response.body().contains("accountNumber"));
+        assertTrue(bankViewAudits(fixture).isEmpty());
+        assertEquals(0L, jdbc.queryForObject("""
+                SELECT count(*) FROM payment.refund_destination_snapshot s
+                JOIN payment.refund_due d ON d.id = s.refund_due_id
+                WHERE d.booking_code = :booking
+                """, Map.of("booking", fixture.due().bookingCode()), Long.class));
+    }
 
     @Test
     void recordsTheDestinationActuallyUsedEvenAfterCustomerChangesBank() throws Exception {
@@ -366,11 +420,17 @@ class RefundCompletionIntegrationTest {
     }
 
     private HttpResponse<String> send(String method, String path, Object body, String token, String key) throws Exception {
+        return send(method, path, body, token, key, null);
+    }
+
+    private HttpResponse<String> send(String method, String path, Object body, String token, String key,
+            String requestId) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json").header("Content-Type", "application/json")
                 .header("X-Client-Platform", "web").header("X-Client-Version", "0.0.1");
         if (token != null) builder.header("Authorization", "Bearer " + token);
         if (key != null) builder.header("Idempotency-Key", key);
+        if (requestId != null) builder.header("X-Request-Id", requestId);
         return HTTP.send(builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(), HttpResponse.BodyHandlers.ofString());
     }
@@ -411,6 +471,18 @@ class RefundCompletionIntegrationTest {
                 JOIN payment.refund_due d ON d.id = r.refund_due_id
                 WHERE d.booking_code = :booking
                 """, Map.of("booking", fixture.due().bookingCode()), Long.class);
+    }
+
+    /** Đọc từ kết nối của test sau khi HTTP đã trả, kiểm cả thời điểm và cột ngoài phạm vi audit. */
+    private List<Map<String, Object>> bankViewAudits(Fixture fixture) {
+        return jdbc.queryForList("""
+                SELECT actor_account_code, subject_account_code, resource_code, request_id,
+                       occurred_at = :at AS at_matches,
+                       booking_code IS NULL AND amount IS NULL AND actor_role IS NULL
+                           AND acting_for_role IS NULL AND override_reason IS NULL AS metadata_only
+                FROM audit.audit_event
+                WHERE action = 'BANK_ACCOUNT_VIEWED' AND resource_code = :refund
+                """, Map.of("refund", fixture.due().code(), "at", OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC)));
     }
 
     private void assertCounts(Fixture fixture, long completed, long audits, long keys) {

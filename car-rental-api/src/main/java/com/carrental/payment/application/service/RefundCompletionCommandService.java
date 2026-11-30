@@ -1,6 +1,7 @@
 package com.carrental.payment.application.service;
 
 import com.carrental.audit.api.AuditDirectory;
+import com.carrental.audit.api.BankAccountViewAudit;
 import com.carrental.audit.api.RefundCompletionAudit;
 import com.carrental.identity.api.BankAccountDirectory;
 import com.carrental.identity.api.CallerDirectory;
@@ -62,7 +63,7 @@ class RefundCompletionCommandService implements PrepareRefundDestinationUseCase,
         this.clock = clock;
     }
 
-    /** Kiểm vai và khoản đang chờ, đọc đích một lần rồi lưu bản mã trước khi trả thông tin chuyển. */
+    /** BR-214: lưu bản sao và audit cùng giao dịch trước khi trả thông tin chuyển. */
     @Override
     @Transactional
     public RefundDestinationDetail prepare(PrepareRefundDestinationCommand command) {
@@ -72,11 +73,15 @@ class RefundCompletionCommandService implements PrepareRefundDestinationUseCase,
         if (reads.findByRefundCode(due.code()).isPresent()) {
             throw DomainException.conflict(ErrorCode.REFUND_ALREADY_COMPLETED);
         }
-        var bank = destinationAccounts.findDestination(due.context().customerAccountCode())
+        var customer = due.context().customerAccountCode();
+        var bank = destinationAccounts.findDestination(customer)
                 .orElseThrow(() -> DomainException.ruleViolation(ErrorCode.BANK_ACCOUNT_REQUIRED));
         var reference = UUID.randomUUID();
+        var at = now();
         snapshots.insert(new RefundDestinationSnapshot(reference, due.code(), bank.keyVersion(), bank.nonceBase64(),
-                bank.ciphertextBase64(), caller.accountCode(), now()));
+                bank.ciphertextBase64(), caller.accountCode(), at));
+        audit.recordBankAccountView(new BankAccountViewAudit(caller.accountCode(), customer, due.code(), at,
+                command.requestId()));
         return new RefundDestinationDetail(reference, due.code(), due.amount(), bank.bankCode(), bank.accountNumber(), bank.accountHolder());
     }
 

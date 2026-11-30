@@ -163,6 +163,17 @@ class PaymentReceiptAuditIntegrationTest {
         assertSqlFailure("23514", "chk_audit_payment_details", () -> tx(() -> rawInsert(parameters)));
     }
 
+    /** V028 chỉ chấp nhận đúng mã TT và metadata truy vết cho một lượt xem tài khoản. */
+    @ParameterizedTest
+    @CsvSource(value = {"resource|GT-ABC123|chk_audit_resource", "resource|TT-2613-ABCDEFGH|chk_audit_resource",
+            "reason|unexpected|chk_audit_payment_details"}, delimiter = '|')
+    void databaseRejectsMalformedBankAccountView(String field, String value, String constraint) {
+        var parameters = parameters(event("ADMIN")).addValue("action", "BANK_ACCOUNT_VIEWED")
+                .addValue("booking", null).addValue("amount", null).addValue("role", null)
+                .addValue(field, value);
+        assertSqlFailure("23514", constraint, () -> tx(() -> rawInsert(parameters)));
+    }
+
     @ParameterizedTest @ValueSource(strings = {"update_event", "delete_event", "truncate_events"})
     void paymentAuditRemainsAppendOnly(String attack) {
         var event = event("ADMIN");

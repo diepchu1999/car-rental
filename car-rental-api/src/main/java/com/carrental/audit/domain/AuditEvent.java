@@ -16,7 +16,7 @@ public record AuditEvent(String actorAccountCode, String subjectAccountCode, Str
     }
 
     /** Chặn giá trị sai mà không đưa chúng vào exception. */
-    private static void require(String value, String pattern) {
+    static void require(String value, String pattern) {
         if (value == null || !value.matches(pattern)) throw new IllegalArgumentException("Invalid audit identifier.");
     }
 

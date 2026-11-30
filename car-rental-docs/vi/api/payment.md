@@ -71,6 +71,11 @@ Hệ thống lưu mã tham chiếu cùng bản sao mã hoá của **đúng** d�
 cần lấy tài khoản hiện tại, gọi lại. Nếu đã chuyển, giữ mã tham chiếu của tài khoản đã dùng, kể cả khi
 khách đổi tài khoản sau đó. Mỗi mã chỉ dùng được cho khoản phải hoàn đã tạo nó.
 
+Theo BR-214, mỗi lần mở thành công ghi một sự kiện `BANK_ACCOUNT_VIEWED`, kể cả khi lặp
+`X-Request-Id`. Nhật ký giữ mã người xem, mã khách, mã khoản phải hoàn, mã truy vết và thời điểm.
+Bản sao và nhật ký cùng commit trước khi API trả thông tin tài khoản. Khi ghi audit thất bại,
+API trả **500** `INTERNAL_ERROR` với `data: null` và bản sao được hoàn tác.
+
 ## Đánh dấu đã hoàn
 
 `POST /api/v1/admin/refunds/{code}/completions` nhận header `Idempotency-Key` và body sau.
@@ -100,9 +105,14 @@ kết quả**. Response hoàn thành không có dữ liệu ngân hàng.
 | 409 | `REFUND_ALREADY_COMPLETED` | Khoản đã hoàn, yêu cầu hiện tại không phải lượt phát lại hợp lệ |
 | 422 | `BANK_ACCOUNT_REQUIRED` | Khách chưa đăng ký tài khoản ngân hàng |
 
-Postman **Part 5.1** dùng một khoản phải hoàn còn chờ với khách đã lưu ngân hàng. Đặt
-`t10cRefundCode` ở **Variables** của collection. Chạy A bằng ACCOUNTANT, B bằng BRANCH_STAFF.
-Runner tự truyền mã bản sao giữa các request. Dùng một mã khoản phải hoàn mới nếu chạy lại cả hai folder.
+Postman **Part 5.1** dùng khoản phải hoàn còn chờ của khách đã lưu ngân hàng. Request 05 của
+**Part 5.2 → C** lưu mã khoản vừa tạo vào `t10cRefundCode` khi bật **Keep variable values**.
+Có thể đặt biến này ở **Variables** của collection để dùng khoản còn chờ khác.
+Chạy A bằng ACCOUNTANT, B bằng BRANCH_STAFF.
+Chọn 1 iteration và bật **Keep variable values**. Folder A mở đích chuyển hai lần, giữ tham chiếu
+lần đầu để đánh dấu hoàn. Đối chiếu hai biến `t10cFirstBankViewRequestId` và
+`t10cSecondBankViewRequestId` với hai dòng `BANK_ACCOUNT_VIEWED` của cùng khoản phải hoàn.
+Dùng một mã khoản phải hoàn mới nếu chạy lại cả hai folder.
 
 ## Hàng chờ khoản phải hoàn
 
