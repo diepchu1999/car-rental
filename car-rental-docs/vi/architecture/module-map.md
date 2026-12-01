@@ -159,6 +159,7 @@ Các cổng chính:
 | `pricing` lấy giá ngày của xe | `vehicle` | cổng riêng trong `vehicle.api` — chỉ thứ cần để tính giá, không có `ownershipType` |
 | `search` hiện tiền thuê, lọc và xếp theo giá | `pricing` | `pricing.api` — **cùng một cách tính** với báo giá (BR-126) |
 | `booking` lấy báo giá đã đóng băng | `pricing` | `pricing.api` — làm cùng `booking` |
+| `pricing` và `booking` hiện xe và chi nhánh trong response báo giá, đơn (BR-808, từ Task 12) | `vehicle`, `branch` | cổng chỉ đọc trong `vehicle.api` (mã, hãng, dòng — **không** có `ownershipType`) và `BranchDirectory` (mã, tên, địa chỉ). Đọc **giá trị hiện tại**, không đóng băng — thông tin hiển thị, không phải giá trị hợp đồng của ADR-0014. Danh sách đọc theo lô. `branch` thấp hơn cả hai module nên không tạo vòng |
 | Mọi module kiểm người gọi được động vào chi nhánh nào | `identity` | `identity.api` — vai và chi nhánh của người gọi (BR-803, BR-810) |
 | `booking` kiểm khách có được thuê xe này không | `identity` | `identity.api` — GPLX và CCCD đã xác minh, còn hạn tới hết chuyến, hạng GPLX phù hợp số chỗ và hộp số (BR-106, BR-106b, BR-128, BR-130) |
 | Mọi module ghi nhật ký thao tác nhạy cảm | `audit` | `audit.api` — chỉ thêm, không sửa, không xoá (đầu tiên: mở ảnh giấy tờ, BR-130) |
