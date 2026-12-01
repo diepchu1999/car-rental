@@ -16,7 +16,7 @@ React + TypeScript. Hai ứng dụng riêng ở giai đoạn 1.
 |---|---|
 | Kiểu API | Backend sinh đặc tả OpenAPI bằng **springdoc**; client TypeScript **sinh** từ đặc tả (§3) |
 | Build · routing · gọi API | **Vite** · **React Router** · **TanStack Query** |
-| Thư viện giao diện | `admin-web`: **Ant Design** — bảng dày dữ liệu, bộ lọc nhiều cột. `customer-web`: **không** dùng Ant Design (nặng cho mạng di động); chọn thư viện nhẹ khi soạn task `customer-web` |
+| Thư viện giao diện | `admin-web`: **Ant Design** — bảng dày dữ liệu, bộ lọc nhiều cột. `customer-web`: **không** dùng Ant Design (nặng cho mạng di động) — dùng **Tailwind CSS + Radix UI**, chọn ngày bằng **`react-day-picker`** (chốt 01/12/2026) |
 | Dùng chung giữa hai app | **pnpm workspace**; gói `web-shared/` chứa client API sinh ra, auth, bảng thông báo lỗi tiếng Việt (§4) |
 | Ngôn ngữ giao diện | **Chỉ tiếng Việt** ở giai đoạn 1 |
 
@@ -99,5 +99,18 @@ toàn bộ. Mọi quy tắc chỉ tồn tại ở frontend đều là quy tắc 
 
 ## 8. Bản đồ
 `customer-web` cần bản đồ để chọn điểm nhận xe và xem xe quanh mình. `admin-web` lát cắt 1 không cần.
-⚠️ Thư viện bản đồ và nhà cung cấp tile **chưa chốt** — cần quyết trước khi làm màn hình tìm kiếm,
-vì nó ảnh hưởng chi phí vận hành khi lên production.
+**Chốt 01/12/2026 (Tech Owner, trước Task 12):**
+
+| Việc | Chốt | Vì sao |
+|---|---|---|
+| Thư viện | **Leaflet + react-leaflet** | Khoảng 40 KB nén, tile raster — đủ cho cắm ghim và vẽ vài điểm. MapLibre GL nặng gấp nhiều lần |
+| Tile ở local | **Server tile công cộng của OpenStreetMap**, ghi nguồn đúng yêu cầu của OSM | Miễn phí, không cần key |
+| Khách nhập vị trí | **Vị trí hiện tại của trình duyệt, hoặc kéo ghim trên bản đồ** | Không cần dịch vụ đổi địa chỉ thành toạ độ |
+
+Địa chỉ tile là **cấu hình**, không đóng cứng trong code — đổi nhà cung cấp chỉ sửa cấu hình.
+
+⚠️ **Trước production phải quyết:**
+- **Nhà cung cấp tile.** Chính sách của OSM cấm dùng server tile công cộng cho ứng dụng có lưu lượng thật.
+  Ứng viên: MapTiler, Stadia (gói có key), Goong, VietMap (địa chỉ Việt Nam tốt hơn, có phí).
+- **Ô tìm theo địa chỉ** — cần thêm một nhà cung cấp geocoding, có phí hoặc giới hạn lượt gọi. Lát cắt 1
+  chưa có.

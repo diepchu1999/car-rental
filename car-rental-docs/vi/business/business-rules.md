@@ -557,6 +557,20 @@ kết ký có hạn**: tải lên **5 phút**, xem **60 giây**.
 
 Danh sách cố định để ứng dụng hiện đúng hướng dẫn sửa cho từng lý do, và thống kê được.
 
+**Câu hướng dẫn hiện cho khách** (Tech Owner duyệt 01/12/2026). Ghi chú tự do của người xác minh, nếu có, hiện
+ngay bên dưới:
+
+| Mã | Câu hiện cho khách |
+|---|---|
+| `ILLEGIBLE` | Ảnh bị mờ, loá hoặc bị che. Hãy chụp lại ở nơi đủ sáng, giữ máy thẳng để thấy rõ mọi chữ. |
+| `MISSING_SIDE` | Còn thiếu ảnh một mặt. Hãy tải đủ cả mặt trước và mặt sau. |
+| `DATA_MISMATCH` | Thông tin bạn nhập chưa khớp với ảnh. Hãy kiểm tra lại số giấy tờ, họ tên và các ngày theo đúng ảnh. |
+| `EXPIRED` | Giấy tờ đã hết hạn. Hãy nộp giấy tờ còn hạn. |
+| `HOLDER_MISMATCH` | CCCD và giấy phép lái xe không cùng một người. Người thuê phải là người lái xe, hãy nộp giấy tờ của chính bạn. |
+| `SUSPECTED_FORGERY` | Chưa xác minh được giấy tờ này. Hãy chụp trực tiếp bản gốc, không chụp lại bản photo hay ảnh trên màn hình. |
+
+Câu cho `SUSPECTED_FORGERY` cố ý không nói "nghi giả mạo" — đó mới là nghi ngờ, không buộc tội khách.
+
 Số GPLX và số CCCD **băm để tra cứu, mã hoá khi lưu**; ảnh nằm ở kho object, CSDL chỉ giữ khoá
 (security-guideline §3).
 
@@ -1604,7 +1618,11 @@ phát hiện.*
 Mỗi chi nhánh có **tên** và **địa chỉ** — bắt buộc, hiển thị trong kết quả tìm kiếm và khi đặt xe.
 Toạ độ (BR-003) cho hệ thống biết khoảng cách; tên và địa chỉ cho khách biết phải tới đâu nhận xe.
 Kết quả tìm kiếm chỉ ghi "cách 3,2 km" thì khách không biết đó là ở đâu.
-*Nguồn: Tech Owner duyệt 04/10/2026.*
+
+**Toạ độ chi nhánh cũng trả cho khách** trong kết quả tìm kiếm, để bản đồ cắm ghim nơi nhận xe. Chi nhánh là
+địa điểm công khai của công ty — địa chỉ vốn đã hiển thị. Vị trí của xe đối tác (giai đoạn 2) quyết riêng:
+hiện chính xác hay gần đúng.
+*Nguồn: Tech Owner duyệt 04/10/2026. Làm rõ 01/12/2026 trước Task 12: trả toạ độ chi nhánh.*
 
 ### BR-809 — Tài khoản nhân viên ✅ GĐ1
 - **Chỉ `ADMIN` tạo tài khoản nhân viên, gán vai và gán chi nhánh.** Không ai tự đăng ký làm nhân viên.
