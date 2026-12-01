@@ -7,6 +7,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.Customizer;
@@ -36,7 +38,8 @@ class IdentitySecurityConfiguration {
             @Qualifier("apiSecurityFailureHandler") AuthenticationEntryPoint entryPoint,
             @Qualifier("apiSecurityFailureHandler") AccessDeniedHandler accessDenied,
             @Qualifier("clientNamespaceAuthorization") AuthorizationManager<RequestAuthorizationContext> client,
-            @Qualifier("adminNamespaceAuthorization") AuthorizationManager<RequestAuthorizationContext> admin)
+            @Qualifier("adminNamespaceAuthorization") AuthorizationManager<RequestAuthorizationContext> admin,
+            Environment environment)
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable)
@@ -46,13 +49,18 @@ class IdentitySecurityConfiguration {
                 .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(entryPoint).accessDeniedHandler(accessDenied))
                 .addFilterAfter(callerFilter, BearerTokenAuthenticationFilter.class)
-                .authorizeHttpRequests(authorize -> authorize
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/api/v1/public/**").permitAll()
-                        .requestMatchers("/api/v1/client/**").access(client)
-                        .requestMatchers("/api/v1/admin/**").access(admin)
-                        .anyRequest().denyAll())
+                .authorizeHttpRequests(authorize -> {
+                    // api-guideline §8a: đường đặc tả chỉ được công bố khi có profile local.
+                    if (environment.acceptsProfiles(Profiles.of("local"))) {
+                        authorize.requestMatchers(HttpMethod.GET, "/v3/api-docs").permitAll();
+                    }
+                    authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                            .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                            .requestMatchers("/api/v1/public/**").permitAll()
+                            .requestMatchers("/api/v1/client/**").access(client)
+                            .requestMatchers("/api/v1/admin/**").access(admin)
+                            .anyRequest().denyAll();
+                })
                 .build();
     }
 

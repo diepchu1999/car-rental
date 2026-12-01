@@ -3,6 +3,7 @@ package com.carrental.vehicle.adapter.in.rest.admin.request;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.carrental.vehicle.domain.FuelType;
 import com.carrental.vehicle.domain.Transmission;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
 import java.math.BigDecimal;
@@ -27,16 +28,17 @@ import java.math.BigDecimal;
  * @param dailyRate giá ngày tùy chọn theo BR-234; giữ số thập phân để domain từ chối thay vì cắt phần lẻ
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Schema(requiredProperties = {"plateNumber", "fuelType", "branchCode", "seats", "transmission", "make", "model"})
 public record CreateVehicleRequest(
         String plateNumber,
         FuelType fuelType,
         String branchCode,
-        LocalDate inspectionExpiresOn,
-        LocalDate liabilityInsuranceExpiresOn,
+        @Schema(nullable = true) LocalDate inspectionExpiresOn,
+        @Schema(nullable = true) LocalDate liabilityInsuranceExpiresOn,
         Integer seats,
         Transmission transmission,
         String make,
         String model,
-        BigDecimal dailyRate
+        @Schema(nullable = true) BigDecimal dailyRate
 ) {
 }

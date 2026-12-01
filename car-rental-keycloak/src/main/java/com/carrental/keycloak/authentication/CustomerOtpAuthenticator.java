@@ -111,6 +111,8 @@ public final class CustomerOtpAuthenticator implements Authenticator {
                 || role == null || !user.hasRole(role)) { reject(context); return; }
         clear(context);
         context.setUser(user);
+        WebClientSessionAuthenticator.markCompletedLogin(
+                context.getAuthenticationSession(), WebClientSessionAuthenticator.CUSTOMER, userId);
         context.success();
     }
 

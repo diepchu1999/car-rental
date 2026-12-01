@@ -131,6 +131,26 @@ class KeycloakBruteForceIT {
         assertFalse(failures().path("disabled").asBoolean());
     }
 
+    /** Dùng lại phiên có MFA trước đó không phải đăng nhập bằng mật khẩu mới và không xoá bộ đếm. */
+    @Test
+    void resumingEmployeeWebSessionDoesNotResetPasswordFailures() throws Exception {
+        try (var employee = browser()) {
+            employee.startWeb("admin-web", false);
+            employee.submit(Map.of("username", phone, "password", password));
+            verifySms(employee);
+            employee.exchange();
+
+            wrongPassword();
+            awaitFailures(1);
+            employee.startWeb("admin-web", true);
+            assertEquals(userId, KeycloakLoginBrowser.claims(employee.exchange()).path("sub").asText());
+
+            ageFailure(2);
+            wrongPassword();
+            awaitFailures(2);
+        }
+    }
+
     /** Quá cửa sổ 12 giờ, cache Keycloak hết hạn bản ghi; lần sai mới được tính từ một. */
     @Test
     void failureAfterDefaultResetWindowStartsAtOne() throws Exception {

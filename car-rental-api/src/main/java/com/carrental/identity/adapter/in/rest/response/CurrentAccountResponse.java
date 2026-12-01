@@ -1,6 +1,7 @@
 package com.carrental.identity.adapter.in.rest.response;
 
 import com.carrental.identity.application.view.CurrentAccountDetail;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -11,8 +12,15 @@ import java.util.Set;
  * Không dùng response này cho việc đọc tài khoản người khác; không chứa ID số, subject hay token.
  * roles là tập vai của request hiện tại, không phải toàn bộ vai trên tài khoản Keycloak.
  */
-public record CurrentAccountResponse(String code, String phoneNumber, Set<String> roles,
-                                     String branchCode, String termsVersion, Instant consentedAt) {
+@Schema(requiredProperties = {"code", "phoneNumber", "roles", "branchCode", "termsVersion", "consentedAt"})
+public record CurrentAccountResponse(
+        String code,
+        String phoneNumber,
+        Set<String> roles,
+        @Schema(nullable = true) String branchCode,
+        @Schema(nullable = true) String termsVersion,
+        @Schema(nullable = true) Instant consentedAt
+) {
     /** Giữ tập vai bất biến, không cho mã bên gọi sửa payload sau khi ánh xạ. */
     public CurrentAccountResponse {
         roles = Set.copyOf(roles);

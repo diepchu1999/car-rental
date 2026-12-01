@@ -1,10 +1,16 @@
 package com.carrental.booking.adapter.in.rest.client.response;
 
 import com.carrental.booking.application.view.BookingsPage;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /** Trang lịch sử đơn theo api-guideline §8; nextCursor null khi lần đọc này không còn trang sau. */
-public record SearchBookingsResponse(List<BookingListItemResponse> items, String nextCursor, boolean hasMore) {
+@Schema(requiredProperties = {"items", "nextCursor", "hasMore"})
+public record SearchBookingsResponse(
+        List<BookingListItemResponse> items,
+        @Schema(nullable = true) String nextCursor,
+        boolean hasMore
+) {
     /** Không cho thay danh sách sau khi response được tạo. */
     public SearchBookingsResponse { items = List.copyOf(items); }
 

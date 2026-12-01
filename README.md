@@ -243,6 +243,44 @@ của Keycloak tạo trong **database `keycloak`**, không thuộc Flyway/backen
 restart không xoá user, không đặt lại mật khẩu và không áp lại nội dung JSON lên realm cũ.
 Nếu local đã có realm `car-rental` từ cấu hình khác, dừng để đối chiếu trước; **không xoá realm hoặc volume**.
 
+#### Cấu hình đăng nhập web trên realm local đã có
+
+Mỗi app khôi phục phiên còn hiệu lực của chính nó khi tải lại trang. Phiên khách cần đã qua OTP
+và có bằng chứng đồng ý điều khoản (BR-120/129). Phiên nhân viên cần đã qua mật khẩu và OTP
+(BR-809). Sau khi cập nhật cấu hình, đăng nhập đầy đủ một lần từ mỗi app để có phiên mới.
+
+1. Build module `car-rental-keycloak` bằng `mvn package -DskipTests` trong IntelliJ **Run Anything**.
+   Từ thư mục gốc, chạy `docker compose up -d --force-recreate keycloak` để nạp provider mới và
+   giữ volume hiện có.
+2. Mở [Keycloak Admin Console](http://localhost:8080/admin/master/console/), đăng nhập quản trị hạ tầng
+   rồi chọn realm **car-rental**. Vào **Authentication → Flows**, dùng **Create flow** tạo hai flow
+   loại **Generic** theo bảng. Trong mỗi flow, bấm **Add execution** ở trên cùng để thêm
+   **Car Rental Web Client Session** trước và đặt **Alternative**. Dùng **Add sub-flow** để thêm
+   subflow loại **Generic**, cũng đặt **Alternative**. Bấm dấu **+** trên dòng subflow → **Add execution**
+   để thêm các bước theo đúng thứ tự và đặt từng bước **Required**.
+
+   | Flow | Subflow | Các bước trong subflow |
+   |---|---|---|
+   | `car-rental-customer-web` | `car-rental-customer-web-login` | **Car Rental Customer SMS and Consent** |
+   | `car-rental-employee-web` | `car-rental-employee-web-login` | **Car Rental Employee Password** → **Car Rental Employee SMS** |
+
+3. Vào **Clients → chọn client → Settings**. Đặt **Valid redirect URIs** thành hai giá trị
+   `https://oauth.pstmn.io/v1/callback` và callback của app trong bảng. Đặt **Web origins** và
+   **Valid post logout redirect URIs** đúng như bảng rồi lưu.
+
+   | Client | Valid redirect URIs, thêm | Web origins | Valid post logout redirect URIs |
+   |---|---|---|---|
+   | `customer-web` | `http://localhost:5173/auth/callback` | `http://localhost:5173` | `http://localhost:5173/` |
+   | `admin-web` | `http://localhost:5174/auth/callback` | `http://localhost:5174` | `http://localhost:5174/` |
+
+4. Trong **Advanced → Authentication flow overrides → Browser Flow**, chọn `car-rental-customer-web`
+   cho client `customer-web` và `car-rental-employee-web` cho client `admin-web`. Lưu rồi mở lại
+   từng client để kiểm. Browser flow mặc định của realm và binding của `mobile` giữ theo
+   [realm export](infra/keycloak/realm-export.json).
+
+Realm tạo mới từ file export đã có các cấu hình trên. Có thể đối chiếu cách thêm subflow trong
+[Keycloak Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html#creating-flows).
+
 **Phiên đăng nhập local và Postman.** Realm local dùng phiên tối đa **30 ngày** và thời gian
 không hoạt động tối đa **30 ngày**. Access token chỉ **5 phút**; Postman dùng refresh token để lấy
 access token mới, không phải token vô thời hạn. Phiên client kế thừa realm (`clientSessionIdleTimeout=0`,
@@ -422,6 +460,78 @@ Không thêm `--volumes` nếu muốn giữ dữ liệu PostgreSQL và MinIO.
    `$PROJECT_DIR$/.env`.
 8. Không bật **Store as project file** vì `.idea/` không được commit.
 9. Chạy lại bằng **Run** hoặc **Debug**.
+
+### Đặc tả OpenAPI ở local
+
+OpenAPI mặc định tắt. Để bật trong IntelliJ, điền `local` vào **Active profiles** của cấu hình Spring
+Boot hoặc thêm `--spring.profiles.active=local` vào **Program arguments** của cấu hình Application.
+Để bật từ terminal, sau khi nạp `.env` ở thư mục gốc, chạy trong `car-rental-api`:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Đặc tả JSON ở [localhost:8081/v3/api-docs](http://localhost:8081/v3/api-docs) khi dùng cổng local
+mặc định. Bỏ profile `local` và khởi động lại để tắt. Có thể dùng collection
+[Task 11 — OpenAPI](postman/task-11-frontend-foundation.postman_collection.json) để kiểm qua Postman.
+
+Bản đặc tả dùng để sinh kiểu frontend nằm tại `car-rental-api/openapi/openapi.json`. Sau khi đổi hợp
+đồng REST, bật Docker và dùng IntelliJ **Run Anything** với module `car-rental-api` để cập nhật bản này
+từ ứng dụng test:
+
+```
+mvn -Dtest=OpenApiContractIntegrationTest -Dopenapi.update=true test
+```
+
+Xem diff của đặc tả trước khi commit. Lượt kiểm thông thường tự so sánh đặc tả sinh từ code với file
+đã lưu và báo đường dẫn JSON bị lệch.
+
+### Workspace frontend
+
+Từ thư mục gốc, dùng Node.js phiên bản trong `.nvmrc` và pnpm phiên bản trong `package.json`.
+Nếu dùng nvm, chạy `nvm install` và `nvm use` tại thư mục gốc. Cài pnpm bằng
+`npm install --global pnpm@11.25.0`, rồi kiểm tra phiên bản bằng `node --version` và `pnpm --version`.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm generate:api
+```
+
+`pnpm generate:api` đọc `car-rental-api/openapi/openapi.json` đã lưu trong repo và sinh kiểu vào
+`web-shared/src/api/generated/schema.ts`. Chạy lại lệnh này sau khi cập nhật đặc tả.
+`pnpm check:api` kiểm kiểu đã sinh còn khớp đặc tả. Các kiểm tra workspace chạy bằng
+`pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` và `pnpm build`.
+
+Khi Keycloak và backend đã chạy, mở hai Terminal tại thư mục gốc. Chạy mỗi lệnh ở một Terminal:
+
+```bash
+pnpm --filter @car-rental/customer-web dev
+```
+
+```bash
+pnpm --filter @car-rental/admin-web dev
+```
+
+Nếu terminal chưa có lệnh `pnpm`, dùng `npm exec --yes --package=pnpm@11.25.0 -- pnpm`
+thay cho phần `pnpm` đầu lệnh. Vite dùng `CAR_RENTAL_API_PORT` từ `.env` để chuyển tiếp `/api`
+sang backend ở máy local. Địa chỉ Keycloak và tên realm lấy từ `CAR_RENTAL_KEYCLOAK_BASE_URL` và
+`CAR_RENTAL_KEYCLOAK_REALM`; cấu hình mẫu tương ứng là `http://localhost:8080` và `car-rental`.
+Nếu realm đã có từ trước, cập nhật [flow, redirect URI và origin](#cấu-hình-đăng-nhập-web-trên-realm-local-đã-có)
+trước khi mở app. Mở app bằng hostname `localhost` đã đăng ký với Keycloak.
+
+- [App khách](http://localhost:5173/) đăng nhập bằng số điện thoại và OTP. Khách mới đồng ý điều khoản
+  trên Keycloak rồi thấy mã tài khoản và thông tin từ `/api/v1/client/accounts/me`.
+- [App nhân viên](http://localhost:5174/) đăng nhập bằng tài khoản nhân viên đã được cấp, mật khẩu
+  và OTP rồi thấy thông tin từ `/api/v1/admin/accounts/me`. Mật khẩu tạm vẫn phải đổi khi được yêu cầu.
+  Tài khoản chỉ có vai khách bị từ chối trên luồng nhân viên.
+- Dùng OTP thử từ log Keycloak, có thể xem bằng `docker compose logs --tail=100 keycloak` ở thư mục gốc.
+  Đối chiếu SMS của lượt đăng nhập đang mở và chỉ dùng tài khoản thử.
+- Sau khi thấy thông tin tài khoản, tải lại trang. Phiên đúng client còn hiệu lực trở về trang tài khoản
+  mà không cần nhập lại. Trong DevTools, xem **Application → Local Storage** và **Session Storage**
+  của app để xác nhận không có access token, ID token hay refresh token.
+- Bấm **Đăng xuất** và kiểm đã quay về trang đăng nhập. Từ Console của app khách, chạy
+  `await fetch("/api/v1/client/accounts/me").then(response => response.status)`, mong đợi `401`.
+  Với app nhân viên, thay đường dẫn bằng `/api/v1/admin/accounts/me`.
 
 ### Log
 

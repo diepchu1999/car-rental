@@ -41,7 +41,15 @@ gắn với đúng realm, phiên, client, tab, người dùng và số điện t
 
 Realm ở `infra/keycloak/realm-export.json` gắn hai bước này cho `admin-web` và luồng OTP khách cho
 `customer-web`/`mobile`. Cả ba client chỉ dùng Authorization Code + PKCE S256. Scope của client khách
-chỉ phát vai `CUSTOMER`, kể cả tài khoản đồng thời là nhân viên. Compose mount đúng provider lõi,
+chỉ phát vai `CUSTOMER`, kể cả tài khoản đồng thời là nhân viên.
+
+Với `prompt=none`, authenticator `car-rental-web-client-session` chỉ khôi phục phiên Keycloak còn
+hiệu lực có dấu hoàn tất của chính client web. Dấu do luồng khách ghi sau OTP và xác nhận điều khoản,
+hoặc do luồng nhân viên ghi sau mật khẩu và OTP. Keycloak lưu dấu trong phiên client sau khi hoàn tất
+các bước bắt buộc. Nếu hết phiên hoặc đã đăng xuất, app đưa người dùng về luồng đăng nhập đầy đủ.
+Xem [cách áp cấu hình cho realm local đã có](../README.md#cấu-hình-đăng-nhập-web-trên-realm-local-đã-có).
+
+Compose mount đúng provider lõi,
 adapter SMS local và file realm. Build và điền `.env` theo [hướng dẫn chạy local](../README.md#2-khởi-động-hạ-tầng)
 trước khi khởi động. Có thể kiểm tra riêng lớp xử lý mà không cần Docker:
 

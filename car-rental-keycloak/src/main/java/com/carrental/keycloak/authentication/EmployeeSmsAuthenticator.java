@@ -47,6 +47,8 @@ public final class EmployeeSmsAuthenticator implements Authenticator {
         var auth = context.getAuthenticationSession();
         auth.removeAuthNote(EmployeeLoginState.CHALLENGE_ID);
         auth.setAuthNote(EmployeeLoginState.MFA_VERIFIED, EmployeeLoginState.binding(context));
+        WebClientSessionAuthenticator.markCompletedLogin(
+                auth, WebClientSessionAuthenticator.EMPLOYEE, context.getUser().getId());
         context.success();
     }
 

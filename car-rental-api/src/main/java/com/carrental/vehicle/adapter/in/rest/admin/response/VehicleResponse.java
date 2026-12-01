@@ -5,6 +5,7 @@ import com.carrental.vehicle.domain.FuelType;
 import com.carrental.vehicle.domain.Transmission;
 import com.carrental.vehicle.domain.OwnershipType;
 import com.carrental.vehicle.domain.VehicleStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
 import java.util.Objects;
@@ -37,13 +38,13 @@ public record VehicleResponse(
         FuelType fuelType,
         String branchCode,
         VehicleStatus status,
-        LocalDate inspectionExpiresOn,
-        LocalDate liabilityInsuranceExpiresOn,
+        @Schema(nullable = true) LocalDate inspectionExpiresOn,
+        @Schema(nullable = true) LocalDate liabilityInsuranceExpiresOn,
         Integer seats,
         Transmission transmission,
         String make,
         String model,
-        Long dailyRate
+        @Schema(nullable = true) Long dailyRate
 ) {
 
     /**

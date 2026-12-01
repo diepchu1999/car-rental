@@ -24,6 +24,10 @@ class ClientQuoteController {
     ClientQuoteController(CreateQuoteUseCase create, GetQuoteUseCase get) { this.create = create; this.get = get; }
 
     /** Tạo tài nguyên, trả 201 và Location theo mã báo giá; giá/hạn do application quyết định. */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true,
+            headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location",
+                    description = "Đường dẫn tài nguyên vừa tạo"))
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<QuoteResponse>> create(@RequestBody CreateQuoteRequest request) {
         var detail = create.create(CreateQuoteCommand.from(request.vehicleCode(), request.startAt(), request.endAt(),

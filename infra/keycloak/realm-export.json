@@ -58,6 +58,41 @@
         {"authenticator": "car-rental-employee-password", "requirement": "REQUIRED", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false},
         {"authenticator": "car-rental-employee-sms", "requirement": "REQUIRED", "priority": 20, "authenticatorFlow": false, "userSetupAllowed": false}
       ]
+    },
+    {
+      "id": "b8e01000-0000-4000-8000-000000000003", "alias": "car-rental-customer-web",
+      "description": "BR-120/129: resume a completed customer-web session or authenticate with SMS and consent",
+      "providerId": "basic-flow", "topLevel": true, "builtIn": false,
+      "authenticationExecutions": [
+        {"authenticator": "car-rental-web-client-session", "requirement": "ALTERNATIVE", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false},
+        {"flowAlias": "car-rental-customer-web-login", "requirement": "ALTERNATIVE", "priority": 20, "authenticatorFlow": true, "userSetupAllowed": false}
+      ]
+    },
+    {
+      "id": "b8e01000-0000-4000-8000-000000000004", "alias": "car-rental-employee-web",
+      "description": "BR-809: resume a completed admin-web session or authenticate with password and SMS",
+      "providerId": "basic-flow", "topLevel": true, "builtIn": false,
+      "authenticationExecutions": [
+        {"authenticator": "car-rental-web-client-session", "requirement": "ALTERNATIVE", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false},
+        {"flowAlias": "car-rental-employee-web-login", "requirement": "ALTERNATIVE", "priority": 20, "authenticatorFlow": true, "userSetupAllowed": false}
+      ]
+    },
+    {
+      "id": "b8e01000-0000-4000-8000-000000000005", "alias": "car-rental-customer-web-login",
+      "description": "BR-120/129: SMS and consent",
+      "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        {"authenticator": "car-rental-customer-otp", "requirement": "REQUIRED", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false}
+      ]
+    },
+    {
+      "id": "b8e01000-0000-4000-8000-000000000006", "alias": "car-rental-employee-web-login",
+      "description": "BR-809: password followed by SMS",
+      "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "authenticationExecutions": [
+        {"authenticator": "car-rental-employee-password", "requirement": "REQUIRED", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false},
+        {"authenticator": "car-rental-employee-sms", "requirement": "REQUIRED", "priority": 20, "authenticatorFlow": false, "userSetupAllowed": false}
+      ]
     }
   ],
   "requiredActions": [
@@ -90,18 +125,18 @@
       "clientId": "customer-web", "protocol": "openid-connect", "enabled": true, "publicClient": true,
       "standardFlowEnabled": true, "implicitFlowEnabled": false, "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false, "fullScopeAllowed": false,
-      "redirectUris": ["https://oauth.pstmn.io/v1/callback"], "webOrigins": [],
-      "attributes": {"pkce.code.challenge.method": "S256"},
-      "authenticationFlowBindingOverrides": {"browser": "b8e01000-0000-4000-8000-000000000001"},
+      "redirectUris": ["https://oauth.pstmn.io/v1/callback", "http://localhost:5173/auth/callback"], "webOrigins": ["http://localhost:5173"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:5173/"},
+      "authenticationFlowBindingOverrides": {"browser": "b8e01000-0000-4000-8000-000000000003"},
       "defaultClientScopes": ["car-rental-access"], "optionalClientScopes": []
     },
     {
       "clientId": "admin-web", "protocol": "openid-connect", "enabled": true, "publicClient": true,
       "standardFlowEnabled": true, "implicitFlowEnabled": false, "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false, "fullScopeAllowed": false,
-      "redirectUris": ["https://oauth.pstmn.io/v1/callback"], "webOrigins": [],
-      "attributes": {"pkce.code.challenge.method": "S256"},
-      "authenticationFlowBindingOverrides": {"browser": "b8e01000-0000-4000-8000-000000000002"},
+      "redirectUris": ["https://oauth.pstmn.io/v1/callback", "http://localhost:5174/auth/callback"], "webOrigins": ["http://localhost:5174"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:5174/"},
+      "authenticationFlowBindingOverrides": {"browser": "b8e01000-0000-4000-8000-000000000004"},
       "defaultClientScopes": ["car-rental-access"], "optionalClientScopes": []
     },
     {

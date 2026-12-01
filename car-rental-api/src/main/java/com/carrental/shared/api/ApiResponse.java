@@ -1,5 +1,7 @@
 package com.carrental.shared.api;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * Đóng gói kết quả API theo cấu trúc thống nhất: success, data và error.
  *
@@ -11,6 +13,7 @@ package com.carrental.shared.api;
  * @param data dữ liệu trả về; luôn null khi thất bại
  * @param error thông tin lỗi; luôn null khi thành công
  */
+@Schema(requiredProperties = {"success", "data", "error"})
 public record ApiResponse<T>(
         boolean success,
         T data,

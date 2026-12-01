@@ -75,6 +75,10 @@ class AdminVehicleController {
      * @param request dữ liệu JSON chưa kiểm tra
      * @return HTTP 201 cùng response xe vừa tạo
      */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true,
+            headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location",
+                    description = "Đường dẫn tài nguyên vừa tạo"))
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<VehicleResponse>> create(@RequestBody CreateVehicleRequest request) {
         CreateVehicleCommand command = CreateVehicleCommand.from(

@@ -24,6 +24,8 @@ class ClientDocumentUploadController {
     ClientDocumentUploadController(CreateDocumentUploadUseCase uploads) { this.uploads = uploads; }
 
     /** URL ký không được cache; không đặt Location tới một endpoint GET chưa tồn tại. */
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+            description = "Đã tạo", useReturnTypeSchema = true)
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ApiResponse<DocumentUploadResponse>> create(@RequestBody CreateDocumentUploadRequest request) {
         var view = uploads.create(CreateDocumentUploadCommand.from(request.documentType(), request.side()));
