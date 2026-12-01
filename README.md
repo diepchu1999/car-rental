@@ -254,9 +254,10 @@ và có bằng chứng đồng ý điều khoản (BR-120/129). Phiên nhân vi�
    giữ volume hiện có.
 2. Mở [Keycloak Admin Console](http://localhost:8080/admin/master/console/), đăng nhập quản trị hạ tầng
    rồi chọn realm **car-rental**. Vào **Authentication → Flows**, dùng **Create flow** tạo hai flow
-   loại **Basic flow** theo bảng. Trong mỗi flow, dùng **Add step** để thêm **Car Rental Web Client Session**
-   trước và đặt **Alternative**. Dùng **Add sub-flow** để thêm subflow loại **Basic flow**, cũng đặt
-   **Alternative**. Thêm các bước dưới subflow theo đúng thứ tự và đặt từng bước **Required**.
+   loại **Generic** theo bảng. Trong mỗi flow, bấm **Add execution** ở trên cùng để thêm
+   **Car Rental Web Client Session** trước và đặt **Alternative**. Dùng **Add sub-flow** để thêm
+   subflow loại **Generic**, cũng đặt **Alternative**. Bấm dấu **+** trên dòng subflow → **Add execution**
+   để thêm các bước theo đúng thứ tự và đặt từng bước **Required**.
 
    | Flow | Subflow | Các bước trong subflow |
    |---|---|---|
