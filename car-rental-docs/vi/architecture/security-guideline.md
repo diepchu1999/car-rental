@@ -30,6 +30,15 @@ Keycloak không hỗ trợ sẵn — phải viết Authenticator SPI bằng Java
 ### Token trên web
 Chỉ giữ trong bộ nhớ, làm mới bằng refresh token; không lưu `localStorage`/`sessionStorage` (frontend-guideline §6).
 
+- **Khôi phục phiên khi tải lại trang** chỉ cho đúng client đã đăng nhập xong trọn luồng của nó; mỗi lần
+  khôi phục Keycloak kiểm lại tài khoản còn bật, còn vai phù hợp, khách còn bằng chứng đồng ý. Phiên
+  `customer-web` không bao giờ mở `admin-web` và ngược lại (frontend-guideline §6).
+- App kiểm `azp` và vai trong token trước khi gọi API, sai thì xoá token. Đây chỉ là lớp hiển thị —
+  quyền của từng API do backend quyết định.
+- Bearer chỉ gửi tới cùng origin; client gọi API không gửi cookie và không đi theo redirect.
+- Đăng xuất kết thúc cả phiên Keycloak, ảnh hưởng cả hai app trên cùng trình duyệt — chấp nhận cho local,
+  xem lại trước production.
+
 ### Token trên mobile
 - Lưu ở **Keychain (iOS) / Keystore (Android)**. Không lưu ở AsyncStorage hay SharedPreferences.
 - Refresh token có xoay vòng. Phát hiện dùng lại token cũ ⇒ thu hồi cả phiên.

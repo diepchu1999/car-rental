@@ -101,7 +101,7 @@ Tách audience **chỉ ở REST adapter**. `application` và `domain` dùng chun
 |---|---|
 | `Get<X>` | `<X>Detail` — một bản ghi theo mã |
 | `List<X>` | `List<...>` — không phân trang |
-| `Search<X>` | `PageResponse<...>` — có phân trang và bộ lọc |
+| `Search<X>` | `CursorPageResponse<...>` — phân trang theo cursor, có bộ lọc |
 | `Get<X>Stats` | `<X>Stats` |
 
 ---

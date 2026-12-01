@@ -53,7 +53,7 @@ car-rental/
 │       ├── main/java/com/carrental/
 │       │   ├── CarRentalApplication.java
 │       │   ├── shared/                   # tiện ích dùng chung, có gói con tên rõ nghĩa
-│       │   │   ├── api/                  # ApiResponse, PageResponse
+│       │   │   ├── api/                  # ApiResponse, CursorPageResponse
 │       │   │   ├── error/                # DomainException, ErrorCode
 │       │   │   ├── sql/                  # SqlLoader
 │       │   │   └── validation/           # Validations, Enums

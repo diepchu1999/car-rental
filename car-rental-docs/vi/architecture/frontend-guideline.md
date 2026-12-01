@@ -75,8 +75,23 @@ Authorization Code + PKCE với Keycloak. Mỗi app là một client riêng vớ
 khai báo đúng địa chỉ dev server của từng app, không dùng ký tự đại diện.
 
 **Token chỉ giữ trong bộ nhớ**, làm mới bằng refresh token; **không** lưu `localStorage` hay `sessionStorage` —
-một lỗ XSS là đọc được token. Tải lại trang thì đăng nhập lại qua Keycloak (phiên Keycloak còn thì không
-phải nhập lại).
+một lỗ XSS là đọc được token.
+
+**Tải lại trang** thì app hỏi Keycloak âm thầm (`check-sso`, `prompt=none`). Keycloak chỉ trả phiên khi
+**đúng client đó** đã đăng nhập xong trọn luồng của nó — khách: OTP và đồng ý điều khoản (BR-120/129); nhân
+viên: mật khẩu rồi OTP (BR-809) — phiên còn hạn, và tài khoản vẫn còn vai, còn bằng chứng đồng ý. Không thoả
+thì Keycloak trả `login_required` và app hiện nút đăng nhập; không gửi SMS nào. Phiên của client này **không**
+mở được client kia, kể cả với tài khoản có cả hai vai. Cơ chế nằm ở authenticator
+`car-rental-web-client-session` (Task 11).
+
+**Bấm "Đăng nhập"** thì luôn đi đủ các bước của luồng, kể cả khi phiên còn sống — nghĩa là gửi SMS mới,
+vẫn trong giới hạn BR-129.
+
+**Đăng xuất** ở một app kết thúc cả phiên Keycloak, nên app kia trên cùng trình duyệt cũng mất phiên ở lần
+làm mới token kế tiếp. Theo cơ chế Keycloak, hai **người khác nhau** cũng không đăng nhập được hai app trên
+cùng một trình duyệt. Tech Owner chấp nhận cho giai đoạn local (review Task 11, 01/12/2026). Muốn tách hẳn
+thì phải dùng hai realm hoặc hai domain Keycloak — quyết trước production, cùng lúc với việc đặt lại thời
+hạn phiên (security-guideline, mục token trên mobile).
 
 ## 7. Không đặt quy tắc nghiệp vụ ở frontend
 Frontend được **hiển thị** quy tắc — ví dụ ẩn nút huỷ khi quá hạn huỷ — nhưng server phải kiểm lại
