@@ -46,7 +46,7 @@ export function createWebAuth({
   let initialization: Promise<boolean> | undefined;
   let signingOut = false;
 
-  function requireAppToken() {
+  async function requireAppToken() {
     if (
       !acceptsWebIdentity(
         clientId,
@@ -54,7 +54,7 @@ export function createWebAuth({
         adapter.realmAccess?.roles ?? [],
       )
     ) {
-      adapter.clearToken();
+      await adapter.clearToken();
       throw new ApiClientError("ACCESS_DENIED");
     }
     if (!adapter.token) throw new ApiClientError("UNAUTHENTICATED");
@@ -76,10 +76,10 @@ export function createWebAuth({
       throw new ApiClientError("INTERNAL_ERROR");
     }
     if (signingOut) {
-      adapter.clearToken();
+      await adapter.clearToken();
       return false;
     }
-    if (authenticated) requireAppToken();
+    if (authenticated) await requireAppToken();
     return authenticated;
   }
 
@@ -101,11 +101,11 @@ export function createWebAuth({
         // Thư viện gộp các yêu cầu refresh đồng thời dùng cùng một phiên.
         await adapter.updateToken(30);
       } catch {
-        adapter.clearToken();
+        await adapter.clearToken();
         throw new ApiClientError("UNAUTHENTICATED");
       }
       if (signingOut) {
-        adapter.clearToken();
+        await adapter.clearToken();
         return;
       }
       return requireAppToken();
@@ -117,7 +117,7 @@ export function createWebAuth({
       } catch {
         throw new ApiClientError("INTERNAL_ERROR");
       } finally {
-        adapter.clearToken();
+        await adapter.clearToken();
       }
     },
   };

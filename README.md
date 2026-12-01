@@ -501,6 +501,37 @@ pnpm generate:api
 `pnpm check:api` kiểm kiểu đã sinh còn khớp đặc tả. Các kiểm tra workspace chạy bằng
 `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` và `pnpm build`.
 
+Khi Keycloak và backend đã chạy, mở hai Terminal tại thư mục gốc. Chạy mỗi lệnh ở một Terminal:
+
+```bash
+pnpm --filter @car-rental/customer-web dev
+```
+
+```bash
+pnpm --filter @car-rental/admin-web dev
+```
+
+Nếu terminal chưa có lệnh `pnpm`, dùng `npm exec --yes --package=pnpm@11.25.0 -- pnpm`
+thay cho phần `pnpm` đầu lệnh. Vite dùng `CAR_RENTAL_API_PORT` từ `.env` để chuyển tiếp `/api`
+sang backend ở máy local. Địa chỉ Keycloak và tên realm lấy từ `CAR_RENTAL_KEYCLOAK_BASE_URL` và
+`CAR_RENTAL_KEYCLOAK_REALM`; cấu hình mẫu tương ứng là `http://localhost:8080` và `car-rental`.
+Nếu realm đã có từ trước, cập nhật [flow, redirect URI và origin](#cấu-hình-đăng-nhập-web-trên-realm-local-đã-có)
+trước khi mở app. Mở app bằng hostname `localhost` đã đăng ký với Keycloak.
+
+- [App khách](http://localhost:5173/) đăng nhập bằng số điện thoại và OTP. Khách mới đồng ý điều khoản
+  trên Keycloak rồi thấy mã tài khoản và thông tin từ `/api/v1/client/accounts/me`.
+- [App nhân viên](http://localhost:5174/) đăng nhập bằng tài khoản nhân viên đã được cấp, mật khẩu
+  và OTP rồi thấy thông tin từ `/api/v1/admin/accounts/me`. Mật khẩu tạm vẫn phải đổi khi được yêu cầu.
+  Tài khoản chỉ có vai khách bị từ chối trên luồng nhân viên.
+- Dùng OTP thử từ log Keycloak, có thể xem bằng `docker compose logs --tail=100 keycloak` ở thư mục gốc.
+  Đối chiếu SMS của lượt đăng nhập đang mở và chỉ dùng tài khoản thử.
+- Sau khi thấy thông tin tài khoản, tải lại trang. Phiên đúng client còn hiệu lực trở về trang tài khoản
+  mà không cần nhập lại. Trong DevTools, xem **Application → Local Storage** và **Session Storage**
+  của app để xác nhận không có access token, ID token hay refresh token.
+- Bấm **Đăng xuất** và kiểm đã quay về trang đăng nhập. Từ Console của app khách, chạy
+  `await fetch("/api/v1/client/accounts/me").then(response => response.status)`, mong đợi `401`.
+  Với app nhân viên, thay đường dẫn bằng `/api/v1/admin/accounts/me`.
+
 ### Log
 
 Theo [security-guideline §3](car-rental-docs/vi/architecture/security-guideline.md#3-dữ-liệu-nhạy-cảm),

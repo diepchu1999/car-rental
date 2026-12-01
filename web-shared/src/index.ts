@@ -3,3 +3,8 @@ export { messageForErrorCode } from "./api/error-messages.js";
 export type { components, operations, paths } from "./api/generated/schema.js";
 export { createWebAuth } from "./auth/web-auth.js";
 export type { WebClientId } from "./auth/web-auth.js";
+export { useWebSession } from "./auth/use-web-session.js";
+export { createWebServices } from "./auth/web-services.js";
+export type { WebServices } from "./auth/web-services.js";
+export { ErrorPanel } from "./ui/ErrorPanel.js";
+export { accountFields } from "./ui/account-fields.js";

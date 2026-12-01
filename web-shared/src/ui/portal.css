@@ -1,0 +1,21 @@
+.portal-error {
+  padding: 0.875rem 1rem;
+  border: 1px solid #efc0af;
+  border-radius: 0.75rem;
+  color: #762e20;
+  background: #fff3eb;
+  overflow-wrap: anywhere;
+}
+
+.portal-error p {
+  margin: 0;
+}
+
+.portal-error > :not(:first-child) {
+  margin-top: 0.5rem;
+}
+
+.portal-error-reference {
+  color: #814e41;
+  font-size: 0.875rem;
+}
