@@ -1,5 +1,8 @@
 package com.carrental.branch.application.service;
 
+import com.carrental.branch.application.view.BranchDisplayDetail;
+import java.util.Set;
+import java.util.List;
 import com.carrental.PostgresTestConfiguration;
 import com.carrental.identity.adapter.in.internal.ServiceCallerTestScope;
 import com.carrental.branch.api.BranchDirectory;
@@ -365,6 +368,10 @@ class BranchServiceIntegrationTest {
      * Không tự tạo dữ liệu giả hoặc tự mở transaction.
      */
     static final class ReadBranchProbe implements ReadBranchPort {
+        @Override public List<BranchDisplayDetail> findDisplayByCodes(Set<String> codes) {
+            return delegate.findDisplayByCodes(codes);
+        }
+
 
         /** Chuyển nguyên truy vấn ID cho adapter thật; không giả dữ liệu cross-module. */
         @Override

@@ -1,5 +1,7 @@
 package com.carrental.vehicle.application.service;
 
+import com.carrental.vehicle.application.view.VehicleDisplayDetail;
+import java.util.Set;
 import com.carrental.vehicle.application.port.out.ReadVehiclePort;
 import com.carrental.vehicle.application.view.VehicleDetail;
 import com.carrental.vehicle.application.view.VehicleSearchCandidate;
@@ -20,6 +22,10 @@ import java.util.function.Function;
  * <p>Lớp chỉ nằm trong source test, không được đóng gói vào ứng dụng.
  */
 final class ViewOnlyVehicleReadPort implements ReadVehiclePort {
+    @Override public List<VehicleDisplayDetail> findDisplayByCodes(Set<String> codes) {
+        throw new AssertionError("Unexpected display lookup.");
+    }
+
 
     /** Test chỉ đọc chi tiết phải thất bại nếu service gọi nhầm truy vấn tìm kiếm. */
     @Override

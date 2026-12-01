@@ -98,6 +98,22 @@ public final class OtpProbeResource {
         return pastExpiration ? "past-expiration" : "clock-restored";
     }
 
+    /** Bỏ bằng chứng của khách fixture qua UserProvider để cache Keycloak cũng nhận thay đổi. */
+    @POST @Path("remove-customer-consent")
+    public String removeCustomerConsent(@HeaderParam("X-Test-Probe") String secret,
+                                        @FormParam("userId") String userId) {
+        authorize(secret);
+        var realm = session.getContext().getRealm();
+        var user = session.users().getUserById(realm, userId);
+        if (user == null || user.getFirstAttribute("terms_version") == null
+                || user.getFirstAttribute("consented_at") == null) {
+            throw new IllegalStateException("Expected a customer with both consent attributes.");
+        }
+        user.removeAttribute("terms_version");
+        user.removeAttribute("consented_at");
+        return "consent-removed";
+    }
+
     /** Fixture chỉ hoạt động với secret ngẫu nhiên do test giữ, ngay cả trong container cô lập. */
     private void authorize(String actual) {
         String expected = System.getenv("OTP_TEST_PROBE_SECRET");

@@ -123,7 +123,7 @@ class BranchReadAuthorizationTest {
         when(read.findByCode(BRANCH.code())).thenReturn(Optional.of(BRANCH));
         when(read.findById(BRANCH.id())).thenReturn(Optional.of(BRANCH));
         var nearbyQuery = ListNearbyBranchesQuery.from(10.76, 106.66, 1000.0);
-        var nearby = new BranchDistanceSummary(BRANCH.id(), BRANCH.code(), BRANCH.name(), BRANCH.address(), 0.0);
+        var nearby = new BranchDistanceSummary(BRANCH.id(), BRANCH.code(), BRANCH.name(), BRANCH.address(), BRANCH.latitude(), BRANCH.longitude(), 0.0);
         when(read.findWithinRadius(nearbyQuery)).thenReturn(List.of(nearby));
         assertSame(BRANCH, service.find(QUERY).orElseThrow());
         assertSame(BRANCH, service.findById(new FindBranchByIdQuery(BRANCH.id())).orElseThrow());

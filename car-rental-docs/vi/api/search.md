@@ -96,7 +96,9 @@ URL-encode giá trị: đặc biệt dấu `+` trong offset phải là `%2B`; d�
         "branch": {
           "code": "CN-ABC123",
           "name": "Central Branch",
-          "address": "123 Main Street"
+          "address": "123 Main Street",
+          "latitude": 10.76,
+          "longitude": 106.66
         },
         "distanceMeters": 111.2,
         "rentalAmount": 2200000
@@ -109,6 +111,7 @@ URL-encode giá trị: đặc biệt dấu `+` trong offset phải là `%2B`; d�
 ```
 
 Khoảng cách là **mét**, tính bằng PostGIS geography, không làm tròn trước khi sắp xếp/phân trang.
+`branch.latitude` và `branch.longitude` là tọa độ WGS84 dạng số của chi nhánh nhận xe (BR-808).
 `rentalAmount` là tổng tiền thuê VND cho đúng khoảng đã chọn, chưa gồm bảo hiểm; không phải giá ngày.
 Response không có khóa chính nội bộ, biển số, loại sở hữu hoặc dòng bảo hiểm.
 Không có xe phù hợp vẫn trả 200 với `items: []`, `nextCursor: null`, không trả 404.
@@ -166,6 +169,11 @@ Thứ tự kiểm: cấu trúc/kiểu/biên giá → hỗ trợ (MONTHLY, WITH_D
 Không hỗ trợ gói vẫn ưu tiên trước lịch lễ; lịch lễ chưa khai báo không biến thành trang rỗng.
 
 ## Kiểm chứng local
+
+Để kiểm tọa độ theo BR-808, import [collection Task 12](../../../postman/task-12-customer-web.postman_collection.json).
+Chọn **Car Rental - Local**, dùng token `ADMIN` ở Authorization của collection rồi chạy nguyên folder
+**Part 1 - BR-808 public search** bằng Runner. Request public tự dùng No Auth. Collection tự tạo fixture,
+đối chiếu vĩ độ và kinh độ, kiểm trường công khai và kiểm bộ lọc sở hữu bị từ chối với `400 INVALID_REQUEST`.
 
 Import `postman/task-06-search.postman_collection.json` và `postman/local.postman_environment.json`.
 Chọn environment **Car Rental - Local**, chạy thư mục **Part 6 - Public vehicle search** theo thứ tự.

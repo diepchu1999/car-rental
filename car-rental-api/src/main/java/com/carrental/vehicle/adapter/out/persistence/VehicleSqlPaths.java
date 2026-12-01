@@ -8,6 +8,9 @@ package com.carrental.vehicle.adapter.out.persistence;
  */
 final class VehicleSqlPaths {
 
+    /** Đọc các trường hiển thị BR-808 trong cùng một lô. */
+    static final String FIND_DISPLAY_BY_CODES = "sql/vehicle/find_vehicle_display_by_codes.sql";
+
     /** Cập nhật giá BR-234, không ghi đè trạng thái. */
     static final String UPDATE_DAILY_RATE = "sql/vehicle/update_vehicle_daily_rate.sql";
 

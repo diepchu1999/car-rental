@@ -3,6 +3,7 @@ package com.carrental.booking.adapter.out.persistence;
 import com.carrental.PostgresTestConfiguration;
 import com.carrental.booking.application.port.out.*;
 import com.carrental.booking.application.view.BookingDetail;
+import com.carrental.booking.application.view.BookingDisplay;
 import com.carrental.booking.adapter.in.rest.client.response.BookingResponse;
 import com.carrental.booking.domain.*;
 import com.carrental.shared.sql.*;
@@ -58,8 +59,8 @@ class BookingPaymentTermsPersistenceIntegrationTest {
         var value = copy(booking(), Optional.empty()); assertTrue(writes.insert(value));
         var stored = reads.loadOwned(value.code(), value.customerAccountCode()).orElseThrow();
         assertTrue(stored.paymentTerms().isEmpty());
-        assertNull(BookingResponse.fromDomain(BookingDetail.fromBooking(stored)).depositTransfer());
-        assertNull(BookingResponse.fromDomain(BookingDetail.fromCreatedSnapshot(stored)).depositTransfer());
+        assertNull(BookingResponse.fromDisplay(new BookingDisplay<>(BookingDetail.fromBooking(stored), null, null)).depositTransfer());
+        assertNull(BookingResponse.fromDisplay(new BookingDisplay<>(BookingDetail.fromCreatedSnapshot(stored), null, null)).depositTransfer());
         assertTrue(writes.cancelPendingByCustomer(stored.cancel(CREATED.plusSeconds(60))));
         assertTrue(reads.loadForExpiry(value.code()).orElseThrow().paymentTerms().isEmpty());
     }

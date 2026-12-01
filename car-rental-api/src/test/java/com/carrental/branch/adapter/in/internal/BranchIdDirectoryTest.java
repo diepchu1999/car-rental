@@ -58,6 +58,6 @@ class BranchIdDirectoryTest {
     /** Những đường tra khác phải thất bại nếu adapter gọi nhầm. */
     private BranchDirectoryAdapter adapter(FindBranchByIdUseCase lookup) {
         return new BranchDirectoryAdapter(query -> { throw new AssertionError("Unexpected code lookup."); },
-                query -> { throw new AssertionError("Unexpected radius lookup."); }, lookup);
+                query -> { throw new AssertionError("Unexpected radius lookup."); }, lookup, codes -> { throw new AssertionError("Unexpected display lookup."); });
     }
 }

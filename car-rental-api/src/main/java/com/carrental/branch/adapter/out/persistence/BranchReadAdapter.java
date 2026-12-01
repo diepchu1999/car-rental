@@ -2,6 +2,7 @@ package com.carrental.branch.adapter.out.persistence;
 
 import com.carrental.branch.application.port.out.ReadBranchPort;
 import com.carrental.branch.application.view.BranchDetail;
+import com.carrental.branch.application.view.BranchDisplayDetail;
 import com.carrental.branch.application.view.BranchDistanceSummary;
 import com.carrental.branch.application.query.ListNearbyBranchesQuery;
 import com.carrental.shared.sql.SqlLoader;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Hiện thực cổng đọc chi nhánh bằng Native SQL và JDBC.
@@ -27,6 +29,7 @@ class BranchReadAdapter implements ReadBranchPort {
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
     private final String findByCodeSql;
+    private final String findDisplayByCodesSql;
     private final String findByIdSql;
     private final String findWithinRadiusSql;
 
@@ -46,11 +49,19 @@ class BranchReadAdapter implements ReadBranchPort {
             SqlLoader sqlLoader
     ) {
         this.jdbcTemplate = jdbcTemplate;
+        this.findDisplayByCodesSql = sqlLoader.load(BranchSqlPaths.FIND_DISPLAY_BY_CODES);
         this.findByIdSql = sqlLoader.load(BranchSqlPaths.FIND_BY_ID);
         this.findWithinRadiusSql = sqlLoader.load(BranchSqlPaths.FIND_WITHIN_RADIUS);
         this.findByCodeSql = sqlLoader.load(
                 BranchSqlPaths.FIND_BY_CODE
         );
+    }
+
+    /** Đọc một lô qua tham số có tên, trong schema do module sở hữu. */
+    @Override
+    public List<BranchDisplayDetail> findDisplayByCodes(Set<String> codes) {
+        return jdbcTemplate.query(findDisplayByCodesSql, new MapSqlParameterSource("codes", codes),
+                (row, index) -> new BranchDisplayDetail(row.getString("code"), row.getString("name"), row.getString("address")));
     }
 
     /**

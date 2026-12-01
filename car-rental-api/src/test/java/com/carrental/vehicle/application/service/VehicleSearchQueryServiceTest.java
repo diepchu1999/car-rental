@@ -1,5 +1,7 @@
 package com.carrental.vehicle.application.service;
 
+import com.carrental.vehicle.application.view.VehicleDisplayDetail;
+import java.util.Set;
 import com.carrental.shared.rental.RentalType;
 import com.carrental.vehicle.application.port.out.ReadVehiclePort;
 import com.carrental.vehicle.application.query.ListSearchVehiclesQuery;
@@ -102,6 +104,10 @@ class VehicleSearchQueryServiceTest {
 
     /** Cổng giả chỉ cho phép truy vấn theo lô, giúp bắt truy vấn N+1 ngoài ý muốn. */
     private static final class SearchReadStub implements ReadVehiclePort {
+        @Override public List<VehicleDisplayDetail> findDisplayByCodes(Set<String> codes) {
+            throw new AssertionError("Unexpected display lookup.");
+        }
+
         private final List<VehicleSearchCandidate> candidates;
         private int calls;
         private ListSearchVehiclesQuery lastQuery;

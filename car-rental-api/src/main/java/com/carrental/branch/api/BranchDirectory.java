@@ -2,6 +2,8 @@ package com.carrental.branch.api;
 
 import java.util.Optional;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Cung cấp cổng tra cứu chi nhánh cho các module khác.
@@ -36,6 +38,12 @@ public interface BranchDirectory {
 
     /** Tra định danh bất biến đã lưu ở module khác; ID phải dương, không tìm thấy trả rỗng (ADR-0008). */
     Optional<BranchRef> findById(long id);
+
+    /** Tra thông tin hiển thị BR-808 theo ID chi nhánh hiện gắn với xe. */
+    Optional<BranchDisplayRef> findDisplayById(long id);
+
+    /** Một lượt đọc BR-808 theo tập mã, chỉ chứa các bản ghi tìm thấy. */
+    Map<String, BranchDisplayRef> findDisplayByCodes(Set<String> codes);
 
     /**
      * Tìm chi nhánh trong bán kính địa lý theo BR-003, BR-808 và ADR-0007.

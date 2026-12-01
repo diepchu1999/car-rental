@@ -107,15 +107,17 @@ class KeycloakLoginIT {
             var original = KeycloakLoginBrowser.claims(browser.exchange());
             long issued = challengeCount();
 
-            browser.startWeb("customer-web", true);
-            var restored = KeycloakLoginBrowser.claims(browser.exchange());
-            assertEquals(original.path("sub"), restored.path("sub"));
-            assertEquals(original.path("sid"), restored.path("sid"));
-            assertEquals("customer-web", restored.path("azp").asText());
-            assertRoles(restored, "CUSTOMER");
-            assertEquals(original.path("terms_version"), restored.path("terms_version"));
-            assertEquals(original.path("consented_at"), restored.path("consented_at"));
-            assertEquals(issued, challengeCount(), "F5 must not issue a new OTP challenge.");
+            for (int reload = 1; reload <= 2; reload++) {
+                browser.startWeb("customer-web", true);
+                var restored = KeycloakLoginBrowser.claims(browser.exchange());
+                assertEquals(original.path("sub"), restored.path("sub"));
+                assertEquals(original.path("sid"), restored.path("sid"), "Session ID changed at reload " + reload);
+                assertEquals("customer-web", restored.path("azp").asText());
+                assertRoles(restored, "CUSTOMER");
+                assertEquals(original.path("terms_version"), restored.path("terms_version"));
+                assertEquals(original.path("consented_at"), restored.path("consented_at"));
+                assertEquals(issued, challengeCount(), "F5 must not issue a new OTP challenge.");
+            }
         }
     }
 

@@ -1,12 +1,14 @@
 package com.carrental.vehicle.application.port.out;
 
 import com.carrental.vehicle.application.view.VehicleDetail;
+import com.carrental.vehicle.application.view.VehicleDisplayDetail;
 import com.carrental.vehicle.application.view.VehicleSearchCandidate;
 import com.carrental.vehicle.application.query.ListSearchVehiclesQuery;
 import com.carrental.vehicle.domain.Vehicle;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Cổng đầu ra cho việc đọc dữ liệu xe.
@@ -17,6 +19,9 @@ import java.util.Optional;
  * <p>Application không phụ thuộc JDBC hoặc cách tổ chức câu SQL.
  */
 public interface ReadVehiclePort {
+
+    /** Đọc thông tin hiển thị hiện tại BR-808 theo tập mã không rỗng. */
+    List<VehicleDisplayDetail> findDisplayByCodes(Set<String> codes);
 
     /**
      * Đọc xe ACTIVE theo tập chi nhánh và bộ lọc thuộc tính (BR-010/126).

@@ -1,5 +1,7 @@
 package com.carrental.vehicle.application.service;
 
+import com.carrental.branch.api.BranchDisplayRef;
+import java.util.Map;
 import com.carrental.branch.api.BranchDirectory;
 import com.carrental.branch.api.BranchRef;
 import com.carrental.branch.api.BranchSearchView;
@@ -93,6 +95,14 @@ class VehicleCreationCodeTest {
         List<Vehicle> insertedVehicles = new ArrayList<>();
 
         BranchDirectory branchDirectory = new BranchDirectory() {
+            @Override public Optional<BranchDisplayRef> findDisplayById(long id) {
+                throw new AssertionError("Unexpected display lookup.");
+            }
+
+            @Override public Map<String, BranchDisplayRef> findDisplayByCodes(Set<String> codes) {
+                throw new AssertionError("Unexpected display lookup.");
+            }
+
             /** Giữ nguyên hành vi tra mã của fixture tạo xe. */
             @Override
             public Optional<BranchRef> findByCode(String code) {
@@ -179,6 +189,14 @@ class VehicleCreationCodeTest {
         List<String> operations = new ArrayList<>();
 
         BranchDirectory branchDirectory = new BranchDirectory() {
+            @Override public Optional<BranchDisplayRef> findDisplayById(long id) {
+                throw new AssertionError("Unexpected display lookup.");
+            }
+
+            @Override public Map<String, BranchDisplayRef> findDisplayByCodes(Set<String> codes) {
+                throw new AssertionError("Unexpected display lookup.");
+            }
+
             /** Giữ nguyên hành vi tra mã của fixture tạo xe. */
             @Override
             public Optional<BranchRef> findByCode(String code) {

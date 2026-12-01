@@ -17,6 +17,7 @@ final class BranchRowMappers {
             (resultSet, rowNumber) -> new BranchDistanceSummary(
                     resultSet.getLong("id"), resultSet.getString("code"),
                     resultSet.getString("name"), resultSet.getString("address"),
+                    resultSet.getDouble("latitude"), resultSet.getDouble("longitude"),
                     resultSet.getDouble("distance_meters"));
 
     /**

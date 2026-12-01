@@ -651,6 +651,7 @@ export interface components {
         BookingListItemResponse: {
             /** Format: int64 */
             balance?: number;
+            branch: components["schemas"]["BranchDisplayResponse"] | null;
             branchCode?: string;
             code?: string;
             /** Format: date-time */
@@ -667,6 +668,7 @@ export interface components {
             status?: "PENDING_PAYMENT" | "CONFIRMED" | "CANCELLED";
             /** Format: int64 */
             totalAmount?: number;
+            vehicle: components["schemas"]["VehicleDisplayResponse"] | null;
             vehicleCode?: string;
         };
         BookingReceiptResponse: {
@@ -679,6 +681,7 @@ export interface components {
         BookingResponse: {
             /** Format: int64 */
             balance?: number;
+            branch: components["schemas"]["BranchDisplayResponse"] | null;
             branchCode?: string;
             code?: string;
             /** Format: date-time */
@@ -715,7 +718,13 @@ export interface components {
             statusChangedAt?: string;
             /** Format: int64 */
             totalAmount?: number;
+            vehicle: components["schemas"]["VehicleDisplayResponse"] | null;
             vehicleCode?: string;
+        };
+        BranchDisplayResponse: {
+            address: string;
+            code: string;
+            name: string;
         };
         BranchResponse: {
             address?: string;
@@ -956,6 +965,7 @@ export interface components {
             uplift?: number;
         };
         QuoteResponse: {
+            branch: components["schemas"]["BranchDisplayResponse"] | null;
             code?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -978,6 +988,7 @@ export interface components {
             startAt?: string;
             /** Format: int64 */
             totalAmount?: number;
+            vehicle: components["schemas"]["VehicleDisplayResponse"] | null;
             vehicleCode?: string;
         };
         RecordBookingReceiptRequest: {
@@ -1013,9 +1024,13 @@ export interface components {
             nextCursor: string | null;
         };
         SearchBranchResponse: {
-            address?: string;
-            code?: string;
-            name?: string;
+            address: string;
+            code: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            name: string;
         };
         SearchVehicleResponse: {
             branch?: components["schemas"]["SearchBranchResponse"];
@@ -1061,6 +1076,11 @@ export interface components {
             accountHolder: string;
             accountNumber: string;
             bankCode: string;
+        };
+        VehicleDisplayResponse: {
+            code: string;
+            make: string | null;
+            model: string | null;
         };
         VehicleResponse: {
             branchCode?: string;

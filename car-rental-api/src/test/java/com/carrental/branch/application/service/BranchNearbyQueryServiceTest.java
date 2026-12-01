@@ -22,7 +22,7 @@ class BranchNearbyQueryServiceTest {
     void delegatesRadiusQueryOnceAndCopiesResult() {
         ReadBranchPort port = mock(ReadBranchPort.class);
         ListNearbyBranchesQuery query = ListNearbyBranchesQuery.from(10.0, 106.0, 1500.0);
-        BranchDistanceSummary view = new BranchDistanceSummary(1, "CN-NEAR01", "Near", "123 Street", 12.5);
+        BranchDistanceSummary view = new BranchDistanceSummary(1, "CN-NEAR01", "Near", "123 Street", 10.0, 106.0, 12.5);
         List<BranchDistanceSummary> mutable = new ArrayList<>(List.of(view));
         when(port.findWithinRadius(query)).thenReturn(mutable);
         List<BranchDistanceSummary> actual = new BranchQueryService(port, callers).list(query);

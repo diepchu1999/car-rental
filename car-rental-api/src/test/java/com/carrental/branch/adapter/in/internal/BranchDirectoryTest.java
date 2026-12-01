@@ -191,6 +191,6 @@ class BranchDirectoryTest {
             throw new AssertionError("Nearby lookup must not be called during code lookup.");
         }, query -> {
             throw new AssertionError("ID lookup must not be called during code lookup.");
-        });
+        }, codes -> { throw new AssertionError("Display lookup is not expected."); });
     }
 }

@@ -45,8 +45,9 @@ Trường ngoài hợp đồng bị bỏ qua: chủ, giá, cọc, mã đơn ho�
 
 Key có phạm vi **tài khoản + chuỗi key chính xác**, giữ **24 giờ** (api-guideline §5):
 
-- Cùng key còn hiệu lực và cùng `quoteCode`: phát lại **kết quả tạo ban đầu**, cùng mã đơn, giá, hạn,
-  trạng thái ban đầu `PENDING_PAYMENT`, HTTP 201 và Location. Không giữ chỗ lần hai hoặc kiểm lại hạn báo giá.
+- Cùng key còn hiệu lực và cùng `quoteCode`: phát lại **kết quả nghiệp vụ lúc tạo**, cùng mã đơn, giá, hạn,
+  trạng thái ban đầu `PENDING_PAYMENT`, HTTP 201 và Location. Hai object hiển thị dùng dữ liệu hiện tại theo
+  BR-808. Không giữ chỗ lần hai hoặc kiểm lại hạn báo giá.
 - Cùng key còn hiệu lực, khác `quoteCode`: `409 IDEMPOTENCY_KEY_REUSED`.
 - Đúng biên 24 giờ trở đi: không phát lại; request được kiểm như lần tạo mới,
   bao gồm hạn báo giá và giới hạn BR-131. Chưa có job dọn key.
@@ -68,6 +69,8 @@ Response 201, `Location: /api/v1/client/bookings/DT-2611-9M2Q4A`:
     "quoteCode": "BG-2611-7QW3ZR",
     "vehicleCode": "XE-8KQ4M2",
     "branchCode": "CN-3ZP5K8",
+    "vehicle": {"code":"XE-8KQ4M2", "make":"Toyota", "model":"Vios"},
+    "branch": {"code":"CN-3ZP5K8", "name":"Chi nhánh Trung tâm", "address":"123 Đường Mẫu"},
     "startAt": "2026-11-13T03:00:00Z",
     "endAt": "2026-11-14T03:00:00Z",
     "rentalType": "DAILY",
@@ -112,6 +115,16 @@ Ví dụ dùng bảo hiểm local thử 100.000 VND/ngày và giữ chỗ một 
 `lines` cùng cấu trúc [dòng báo giá](pricing.md), chỉ chứa tiền thuê; bảo hiểm là khoản riêng.
 Tiền là nguyên VND, tỷ lệ dạng `0.3 = 30%`. `startAt`/`endAt` là giờ nhận/trả thực tế, không chứa đệm.
 Không trả chủ nội bộ, mã khoá lịch, tham số cấu hình hoặc ID CSDL. Không điền km/phí trả trễ/nhiên liệu giả.
+
+Theo BR-808, tạo, đọc, huỷ và báo đã chuyển đều trả `vehicle {code, make, model}` và `branch {code, name, address}`.
+Hãng và dòng lấy theo `vehicleCode`, còn tên và địa chỉ lấy theo `branchCode` đã ghi trên đơn. Khi xe đổi
+chi nhánh, đơn vẫn tham chiếu nơi nhận đã ghi. Hai object trả `null` độc lập nếu bản ghi tương ứng không tồn
+tại. Mã ở cấp đơn vẫn có để hiển thị lịch sử. Các object này dùng thông tin hiện tại, kể cả khi phát lại cùng
+`Idempotency-Key`, trong khi kết quả nghiệp vụ lần tạo đầu giữ nguyên theo ADR-0014.
+
+Đối với tạo, huỷ và báo đã chuyển, tra cứu hiển thị chạy sau khi giao dịch ghi đã commit. Lỗi nguồn đọc vẫn
+được trả theo cơ chế lỗi hệ thống. Nếu gặp lỗi ở bước này sau khi tạo đơn, gửi lại cùng `quoteCode` và
+`Idempotency-Key` phát lại đơn đã commit, kèm thông tin hiển thị ở lần trả sau.
 
 `depositTransfer` (BR-240) là hướng dẫn chuyển cọc: mã ngân hàng, số tài khoản công ty (chuỗi, giữ số 0 đầu),
 tên chủ tài khoản, `amount` bằng `deposit`, `content` bằng mã đơn. Ví dụ trên dùng tài khoản **giả local**.
@@ -231,6 +244,8 @@ Response 200:
         "code": "DT-2611-9M2Q4A",
         "vehicleCode": "XE-8KQ4M2",
         "branchCode": "CN-3ZP5K8",
+        "vehicle": {"code":"XE-8KQ4M2", "make":"Toyota", "model":"Vios"},
+        "branch": {"code":"CN-3ZP5K8", "name":"Chi nhánh Trung tâm", "address":"123 Đường Mẫu"},
         "startAt": "2026-11-13T03:00:00Z",
         "endAt": "2026-11-14T03:00:00Z",
         "status": "PENDING_PAYMENT",
@@ -250,6 +265,8 @@ Response 200:
 
 Tiền là snapshot đã lưu theo BR-122, cùng giá trị với GET chi tiết; không tính lại từ giá xe hiện tại.
 Danh sách không chứa dòng giá, ID số, chủ nội bộ, mã khóa lịch hoặc tham số cấu hình.
+Hai object hiển thị dùng quy tắc `null` như chi tiết đơn. Server gom mã theo trang đã chọn để đọc xe và chi
+nhánh theo lô, giữ nguyên thứ tự và cursor.
 Khi còn hàng, `hasMore=true` và `nextCursor` là chuỗi; dùng nó cho lần GET kế tiếp.
 Khi hết hàng, `hasMore=false`, `nextCursor=null`. Khách chưa có đơn nhận `items=[]`, không phải 404.
 

@@ -1,5 +1,6 @@
 package com.carrental.vehicle.application.service;
 
+import com.carrental.vehicle.application.view.VehicleDisplayDetail;
 import com.carrental.PostgresTestConfiguration;
 import com.carrental.identity.adapter.in.internal.ServiceCallerTestScope;
 import com.carrental.identity.api.CallerRef;
@@ -334,6 +335,10 @@ class VehicleServiceIntegrationTest {
 
     /** Quan sát kết quả thật và có thể gây lỗi sau lần đọc được chỉ định. */
     static final class ReadProbe implements ReadVehiclePort {
+        @Override public List<VehicleDisplayDetail> findDisplayByCodes(Set<String> codes) {
+            return delegate.findDisplayByCodes(codes);
+        }
+
         /** Giữ đường tìm kiếm hoạt động khi context kiểm transaction bọc cổng đọc bằng probe. */
         @Override
         public List<VehicleSearchCandidate> findSearchCandidates(ListSearchVehiclesQuery query) {
