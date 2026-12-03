@@ -519,9 +519,14 @@ sang backend ở máy local. Địa chỉ Keycloak và tên realm lấy từ `CA
 Nếu realm đã có từ trước, cập nhật [flow, redirect URI và origin](#cấu-hình-đăng-nhập-web-trên-realm-local-đã-có)
 trước khi mở app. Mở app bằng hostname `localhost` đã đăng ký với Keycloak.
 
-- [App khách](http://localhost:5173/) mở trang **Tìm xe** công khai. Bấm **Đăng nhập** hoặc mở một mục
-  cần xác thực để đăng nhập bằng số điện thoại và OTP. Khách mới đồng ý điều khoản trên Keycloak. App
-  quay về đúng trang đã mở, kể cả tham số trên URL. Trang **Tài khoản** đọc `/api/v1/client/accounts/me`.
+- [App khách](http://localhost:5173/) mở trang **Tìm xe** công khai. Dùng vị trí của bạn hoặc đặt ghim
+  trên bản đồ, chọn ngày giờ thuê theo giờ Việt Nam rồi bấm **Tìm xe**. Bỏ trống bán kính để dùng
+  mặc định của backend. Khi bấm **Xem giá**, khách chưa đăng nhập được đưa qua Keycloak và quay lại
+  đúng xe cùng bộ lọc. Trang **Tài khoản** đọc `/api/v1/client/accounts/me`.
+- Bản đồ khi chạy dev lấy tile và dòng ghi nguồn từ `customer-web/config/map.local.json`. Có thể
+  đổi cả ba giá trị bằng `CAR_RENTAL_MAP_TILE_URL`, `CAR_RENTAL_MAP_ATTRIBUTION` và
+  `CAR_RENTAL_MAP_ATTRIBUTION_URL` trong `.env` ở gốc repo. Bản build dùng các biến cấu hình này
+  để bật tile. Dùng cấu hình tile công khai không chứa thông tin bí mật.
 - [App nhân viên](http://localhost:5174/) đăng nhập bằng tài khoản nhân viên đã được cấp, mật khẩu
   và OTP rồi thấy thông tin từ `/api/v1/admin/accounts/me`. Mật khẩu tạm vẫn phải đổi khi được yêu cầu.
   Tài khoản chỉ có vai khách bị từ chối trên luồng nhân viên.

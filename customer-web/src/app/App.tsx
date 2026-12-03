@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router";
 import { AccountPanel } from "../features/account/components/AccountPanel";
+import { SearchPage } from "../features/search/components/SearchPage";
 import { takeReturnPath, withReturnPath } from "../lib/return-path";
 import { AppHeader } from "./AppHeader";
 
@@ -84,7 +85,7 @@ export function App({ services }: { services: WebServices }) {
           </div>
         )}
         <Routes>
-          <Route index element={<Section title="Tìm xe" />} />
+          <Route index element={<SearchPage api={services.api} />} />
           <Route
             path="/tai-khoan"
             element={
