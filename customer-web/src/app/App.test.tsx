@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createApiClient } from "@car-rental/web-shared";
+import type { components } from "@car-rental/web-shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -8,9 +9,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+
+const returnKey = "car-rental:customer-return-path";
 
 function showApp(initialize: () => Promise<boolean>) {
   const privateAccount = {
@@ -20,7 +25,8 @@ function showApp(initialize: () => Promise<boolean>) {
     branchCode: null,
     termsVersion: "local-test-v1",
     consentedAt: "2026-11-30T11:00:00Z",
-  };
+  } satisfies components["schemas"]["CurrentAccountResponse"];
+
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockImplementation(async () =>
@@ -39,21 +45,40 @@ function showApp(initialize: () => Promise<boolean>) {
     fetch,
   });
   const queryClient = new QueryClient();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <App services={{ auth, api }} />
-    </QueryClientProvider>,
+  const view = render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App services={{ auth, api }} />
+      </QueryClientProvider>
+    </StrictMode>,
   );
-  return { auth, fetch, queryClient };
+  return { auth, fetch, queryClient, unmount: view.unmount };
+}
+
+function open(path: string) {
+  window.history.replaceState(null, "", path);
 }
 
 afterEach(() => {
   cleanup();
-  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+  open("/");
 });
 
 describe("Khung app khách", () => {
+  it("mở trang tìm xe công khai và giữ bộ tìm kiếm trên URL", async () => {
+    open("/?latitude=10.76&longitude=106.66&rentalType=DAILY");
+    const { fetch } = showApp(async () => false);
+    await screen.findByRole("heading", { name: "Tìm xe" });
+    expect(window.location.search).toBe(
+      "?latitude=10.76&longitude=106.66&rentalType=DAILY",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("đưa khách chưa đăng nhập vào luồng OTP mà không gọi tài khoản trước", async () => {
+    open("/tai-khoan");
     const { auth, fetch } = showApp(async () => false);
     fireEvent.click(
       await screen.findByRole("button", {
@@ -65,6 +90,7 @@ describe("Khung app khách", () => {
   });
 
   it("đọc endpoint tài khoản khách, bỏ tài khoản khỏi giao diện và cache khi đăng xuất", async () => {
+    open("/tai-khoan");
     const { auth, fetch, queryClient } = showApp(async () => true);
     await screen.findByText("TK-TEST01");
     expect(screen.getByText("local-test-v1")).toBeTruthy();
@@ -77,6 +103,8 @@ describe("Khung app khách", () => {
     expect(
       queryClient.getQueryData(["customer", "accounts", "me"]),
     ).toBeTruthy();
+    window.sessionStorage.setItem(returnKey, "/bao-gia?vehicle=XE-TEST01");
+    const requestsBeforeSignOut = fetch.mock.calls.length;
 
     fireEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
     await screen.findByRole("button", { name: "Đăng nhập bằng số điện thoại" });
@@ -85,15 +113,27 @@ describe("Khung app khách", () => {
     expect(
       queryClient.getQueryData(["customer", "accounts", "me"]),
     ).toBeUndefined();
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(window.sessionStorage.getItem(returnKey)).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(requestsBeforeSignOut);
   });
 
-  it("giữ callback cho Keycloak đọc trước khi React Router chuyển về trang tài khoản", async () => {
-    window.history.replaceState(
-      null,
-      "",
-      "/auth/callback?code=test-only&state=pending",
+  it("giữ callback cho Keycloak đọc trước khi React Router quay về đúng xe và bộ lọc", async () => {
+    const destination =
+      "/bao-gia?vehicle=XE-TEST01&latitude=10.76&longitude=106.66&rentalType=DAILY";
+    open(destination);
+    const earlier = showApp(async () => false);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Đăng nhập bằng số điện thoại",
+      }),
     );
+    await waitFor(() => expect(earlier.auth.login).toHaveBeenCalledOnce());
+    expect(window.sessionStorage.getItem(returnKey)).toBe(destination);
+    expect(window.sessionStorage.length).toBe(1);
+    expect(window.localStorage.length).toBe(0);
+    earlier.unmount();
+
+    open("/auth/callback?code=test-only&state=pending");
     let finish!: (authenticated: boolean) => void;
     const pending = new Promise<boolean>((resolve) => {
       finish = resolve;
@@ -106,14 +146,63 @@ describe("Khung app khách", () => {
     );
 
     await act(async () => finish(true));
-    await screen.findByText("TK-TEST01");
-    expect(window.location.pathname).toBe("/");
-    expect(window.location.search).toBe("");
+    await screen.findByRole("heading", { name: "Báo giá" });
+    expect(window.location.pathname + window.location.search).toBe(destination);
+    expect(window.sessionStorage.getItem(returnKey)).toBeNull();
+  });
+
+  it("giữ đường dẫn sâu khi check-sso chuyển hướng lúc tải lại", async () => {
+    const destination = "/don-cua-toi/DT-2611-TEST01";
+    open(destination);
+    const original = showApp(() => new Promise(() => {}));
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(returnKey)).toBe(destination),
+    );
+    original.unmount();
+
+    open("/auth/callback?code=passive&state=pending");
+    showApp(async () => true);
+    await screen.findByRole("heading", { name: "Đơn của tôi" });
+    expect(window.location.pathname).toBe(destination);
+    expect(window.sessionStorage.getItem(returnKey)).toBeNull();
+  });
+
+  it.each([
+    "https://outside.example/bao-gia",
+    "//outside.example/bao-gia",
+    "/\\outside.example/bao-gia",
+    "/abc/..//outside.example/bao-gia",
+    "/%2Foutside.example/bao-gia",
+    "/auth/callback?code=test",
+    "/auth/%63allback?code=test",
+  ])("chặn đường quay về không hợp lệ %s", async (target) => {
+    window.sessionStorage.setItem(returnKey, target);
+    open("/auth/callback?code=test-only&state=pending");
+    showApp(async () => true);
+    await screen.findByRole("heading", { name: "Tìm xe" });
+    expect(window.location.pathname + window.location.search).toBe("/");
+    expect(window.sessionStorage.getItem(returnKey)).toBeNull();
+  });
+
+  it("đóng menu điện thoại khi chuyển sang mục giấy tờ", async () => {
+    showApp(async () => true);
+    fireEvent.click(await screen.findByRole("button", { name: "Mở menu" }));
+    const menu = await screen.findByRole("dialog", { name: "Điều hướng" });
+    fireEvent.click(within(menu).getByRole("link", { name: "Giấy tờ" }));
+    await screen.findByRole("heading", { name: "Giấy tờ" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.pathname).toBe("/giay-to");
+    expect(
+      screen
+        .getByRole("link", { name: "Giấy tờ" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
   });
 
   it("hiện lỗi 401 tiếng Việt và cho phép đăng nhập lại", async () => {
+    open("/tai-khoan");
     const { auth, fetch } = showApp(async () => true);
-    fetch.mockResolvedValueOnce(
+    fetch.mockImplementation(async () =>
       Response.json(
         {
           success: false,

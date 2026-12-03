@@ -519,17 +519,20 @@ sang backend ở máy local. Địa chỉ Keycloak và tên realm lấy từ `CA
 Nếu realm đã có từ trước, cập nhật [flow, redirect URI và origin](#cấu-hình-đăng-nhập-web-trên-realm-local-đã-có)
 trước khi mở app. Mở app bằng hostname `localhost` đã đăng ký với Keycloak.
 
-- [App khách](http://localhost:5173/) đăng nhập bằng số điện thoại và OTP. Khách mới đồng ý điều khoản
-  trên Keycloak rồi thấy mã tài khoản và thông tin từ `/api/v1/client/accounts/me`.
+- [App khách](http://localhost:5173/) mở trang **Tìm xe** công khai. Bấm **Đăng nhập** hoặc mở một mục
+  cần xác thực để đăng nhập bằng số điện thoại và OTP. Khách mới đồng ý điều khoản trên Keycloak. App
+  quay về đúng trang đã mở, kể cả tham số trên URL. Trang **Tài khoản** đọc `/api/v1/client/accounts/me`.
 - [App nhân viên](http://localhost:5174/) đăng nhập bằng tài khoản nhân viên đã được cấp, mật khẩu
   và OTP rồi thấy thông tin từ `/api/v1/admin/accounts/me`. Mật khẩu tạm vẫn phải đổi khi được yêu cầu.
   Tài khoản chỉ có vai khách bị từ chối trên luồng nhân viên.
 - Dùng OTP thử từ log Keycloak, có thể xem bằng `docker compose logs --tail=100 keycloak` ở thư mục gốc.
   Đối chiếu SMS của lượt đăng nhập đang mở và chỉ dùng tài khoản thử.
-- Sau khi thấy thông tin tài khoản, tải lại trang. Phiên đúng client còn hiệu lực trở về trang tài khoản
-  mà không cần nhập lại. Trong DevTools, xem **Application → Local Storage** và **Session Storage**
-  của app để xác nhận không có access token, ID token hay refresh token.
-- Bấm **Đăng xuất** và kiểm đã quay về trang đăng nhập. Từ Console của app khách, chạy
+- Tải lại trang khi phiên của client còn hiệu lực để kiểm app khôi phục đúng trang đang mở. Trong
+  DevTools, xem **Application → Local Storage** và **Session Storage** của app để xác nhận không có
+  access token, ID token hay refresh token. App khách lưu tạm đường dẫn nội bộ trong Session Storage
+  để quay lại sau xác thực và xoá đường dẫn đã dùng.
+- Bấm **Đăng xuất** để về trang công khai của app khách hoặc trang đăng nhập của app nhân viên. Từ
+  Console của app khách, chạy
   `await fetch("/api/v1/client/accounts/me").then(response => response.status)`, mong đợi `401`.
   Với app nhân viên, thay đường dẫn bằng `/api/v1/admin/accounts/me`.
 

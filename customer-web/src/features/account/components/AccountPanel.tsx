@@ -22,30 +22,45 @@ export function AccountPanel({
     account.error.code === "UNAUTHENTICATED";
 
   return (
-    <section className="customer-card" aria-labelledby="account-title">
-      <div className="customer-card-heading">
-        <h1 id="account-title">Tài khoản của tôi</h1>
-        <button className="customer-secondary" onClick={onSignOut}>
+    <section
+      className="customer-card mx-auto max-w-3xl"
+      aria-labelledby="account-title"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 id="account-title" className="customer-title">
+          Tài khoản của tôi
+        </h1>
+        <button className="customer-button" type="button" onClick={onSignOut}>
           Đăng xuất
         </button>
       </div>
-      {account.isPending && <p role="status">Đang tải thông tin tài khoản…</p>}
+      {account.isPending && (
+        <p className="mt-5" role="status">
+          Đang tải thông tin tài khoản…
+        </p>
+      )}
       {account.isError && (
-        <ErrorPanel error={account.error}>
-          <button
-            className="customer-secondary"
-            onClick={needsSignIn ? onSignIn : () => void account.refetch()}
-          >
-            {needsSignIn ? "Đăng nhập lại" : "Thử lại"}
-          </button>
-        </ErrorPanel>
+        <div className="mt-5">
+          <ErrorPanel error={account.error}>
+            <button
+              className="customer-button"
+              type="button"
+              onClick={needsSignIn ? onSignIn : () => void account.refetch()}
+            >
+              {needsSignIn ? "Đăng nhập lại" : "Thử lại"}
+            </button>
+          </ErrorPanel>
+        </div>
       )}
       {account.isSuccess && (
-        <dl className="customer-account">
+        <dl className="mt-6 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
           {accountFields(account.data).map(({ label, value }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+            <div
+              key={label}
+              className="min-w-0 bg-surface px-4 py-3 wrap-anywhere"
+            >
+              <dt className="mb-1 text-sm text-muted">{label}</dt>
+              <dd className="font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
