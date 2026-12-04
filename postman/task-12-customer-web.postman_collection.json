@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Car Rental - Task 12 - Customer web",
-    "description": "Chọn environment Car Rental - Local. Dùng token ADMIN ở Authorization của collection và chạy cả folder Phần 1 bằng Runner từ request 01. Bước public đặt No Auth. Mỗi lượt tạo fixture riêng, mã đi tự động giữa các request.",
+    "description": "Chọn environment Car Rental - Local. Dùng token ADMIN ở Authorization của collection và chạy cả folder Phần 1 bằng Runner từ request 01. Bước public đặt No Auth. Mỗi lượt tạo fixture riêng, mã đi tự động giữa các request. Phần 4 dùng token DOCUMENT_VERIFIER của một tài khoản khác khách, xử lý hồ sơ giả đã nộp từ Customer Web.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -399,6 +399,236 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Part 4 - Review documents submitted on Customer Web",
+      "description": "Dùng tài khoản DOCUMENT_VERIFIER khác khách. Mã GT lấy từ web, nhập một lần vào Collections → Variables. Mỗi thư mục dùng các hồ sơ PENDING của lượt hiện tại. Request bị bỏ qua nếu biến thiếu hoặc sai định dạng.",
+      "item": [
+        {
+          "name": "A - Verify identity card and driver license",
+          "description": "Điền t12WebIdentityCardCode và t12WebDriverLicenseCode bằng hai mã GT đang chờ trên web. Chạy cả A bằng Runner.",
+          "item": [
+            {
+              "name": "01 - Verify identity card",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const code = pm.variables.get('t12WebIdentityCardCode');",
+                      "if (typeof code !== 'string' || !/^GT-[A-Z0-9]{6}$/.test(code)) {",
+                      "  console.warn('Điền mã GT đang chờ vào biến t12WebIdentityCardCode của collection.');",
+                      "  pm.execution.setNextRequest(null);",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                      "pm.test('Response uses no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const payload = pm.response.json();",
+                      "pm.test('Review result for the submitted document', () => {",
+                      "  pm.expect(payload.success).to.eql(true);",
+                      "  pm.expect(payload.data.code).to.eql(pm.variables.get('t12WebIdentityCardCode'));",
+                      "  pm.expect(payload.data.status).to.eql('VERIFIED');",
+                      "  pm.expect(payload.data.documentType).to.eql('IDENTITY_CARD');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/v1/admin/documents/{{t12WebIdentityCardCode}}/verify",
+                "description": "BR-130: xử lý hồ sơ thử đang chờ do khách nộp trên web. Điền mã hồ sơ vào biến t12WebIdentityCardCode của collection trước khi chạy."
+              },
+              "response": []
+            },
+            {
+              "name": "02 - Verify driver license",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const code = pm.variables.get('t12WebDriverLicenseCode');",
+                      "if (typeof code !== 'string' || !/^GT-[A-Z0-9]{6}$/.test(code)) {",
+                      "  console.warn('Điền mã GT đang chờ vào biến t12WebDriverLicenseCode của collection.');",
+                      "  pm.execution.setNextRequest(null);",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                      "pm.test('Response uses no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const payload = pm.response.json();",
+                      "pm.test('Review result for the submitted document', () => {",
+                      "  pm.expect(payload.success).to.eql(true);",
+                      "  pm.expect(payload.data.code).to.eql(pm.variables.get('t12WebDriverLicenseCode'));",
+                      "  pm.expect(payload.data.status).to.eql('VERIFIED');",
+                      "  pm.expect(payload.data.documentType).to.eql('DRIVER_LICENSE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/v1/admin/documents/{{t12WebDriverLicenseCode}}/verify",
+                "description": "BR-130: xử lý hồ sơ thử đang chờ do khách nộp trên web. Điền mã hồ sơ vào biến t12WebDriverLicenseCode của collection trước khi chạy."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "B - Reject a newer submission",
+          "description": "Sau A, nộp một bản GPLX mới ở web. Điền t12WebRejectedDocumentCode bằng mã GT mới rồi chạy B. Bản cũ đã xác minh vẫn hiện trên web.",
+          "item": [
+            {
+              "name": "01 - Reject the newer driver license",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const code = pm.variables.get('t12WebRejectedDocumentCode');",
+                      "if (typeof code !== 'string' || !/^GT-[A-Z0-9]{6}$/.test(code)) {",
+                      "  console.warn('Điền mã GT đang chờ vào biến t12WebRejectedDocumentCode của collection.');",
+                      "  pm.execution.setNextRequest(null);",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                      "pm.test('Response uses no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const payload = pm.response.json();",
+                      "pm.test('Review result for the submitted document', () => {",
+                      "  pm.expect(payload.success).to.eql(true);",
+                      "  pm.expect(payload.data.code).to.eql(pm.variables.get('t12WebRejectedDocumentCode'));",
+                      "  pm.expect(payload.data.status).to.eql('REJECTED');",
+                      "  pm.expect(payload.data.documentType).to.eql('DRIVER_LICENSE');",
+                      "  pm.expect(payload.data.rejectionCode).to.eql('ILLEGIBLE');",
+                      "  pm.expect(payload.data.rejectionNote).to.eql('Ghi chú thử local');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rejectionCode\": \"ILLEGIBLE\",\n  \"rejectionNote\": \"Ghi chú thử local\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/v1/admin/documents/{{t12WebRejectedDocumentCode}}/reject",
+                "description": "BR-130: xử lý hồ sơ thử đang chờ do khách nộp trên web. Điền mã hồ sơ vào biến t12WebRejectedDocumentCode của collection trước khi chạy."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -410,6 +640,21 @@
     {
       "key": "realm",
       "value": "car-rental",
+      "type": "string"
+    },
+    {
+      "key": "t12WebIdentityCardCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "t12WebDriverLicenseCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "t12WebRejectedDocumentCode",
+      "value": "",
       "type": "string"
     }
   ]

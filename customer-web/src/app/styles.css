@@ -46,15 +46,15 @@
     @apply inline-flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-muted hover:bg-soft hover:text-ink aria-[current=page]:bg-soft aria-[current=page]:text-accent-strong;
   }
 
-  .search-field {
+  .customer-field {
     @apply grid min-w-0 content-start gap-1.5 text-sm font-semibold;
   }
 
-  .search-field > :is(input, select) {
+  .customer-field > :is(input, select) {
     @apply min-h-11 w-full min-w-0 rounded-xl border border-line bg-white px-3 py-2 text-base font-normal;
   }
 
-  .search-field > :is(input, select):focus-visible {
+  .customer-field > :is(input, select):focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
 

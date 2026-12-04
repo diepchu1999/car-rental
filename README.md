@@ -527,6 +527,10 @@ trước khi mở app. Mở app bằng hostname `localhost` đã đăng ký vớ
   đổi cả ba giá trị bằng `CAR_RENTAL_MAP_TILE_URL`, `CAR_RENTAL_MAP_ATTRIBUTION` và
   `CAR_RENTAL_MAP_ATTRIBUTION_URL` trong `.env` ở gốc repo. Bản build dùng các biến cấu hình này
   để bật tile. Dùng cấu hình tile công khai không chứa thông tin bí mật.
+- Trong app khách, mở **Giấy tờ** để nộp hai mặt CCCD và GPLX, xem bản nộp mới nhất và cập nhật trạng thái.
+  MinIO local phải chạy để trình duyệt tải ảnh bằng liên kết ký. Với HEIC, nếu trình duyệt không hiển thị
+  ảnh xem trước, khách vẫn có thể nộp tệp đã chọn. Dùng ảnh giả trong `postman/fixtures/documents/`
+  khi thử local. Mở **Ngân hàng** để xem hoặc cập nhật tài khoản nhận hoàn tiền.
 - [App nhân viên](http://localhost:5174/) đăng nhập bằng tài khoản nhân viên đã được cấp, mật khẩu
   và OTP rồi thấy thông tin từ `/api/v1/admin/accounts/me`. Mật khẩu tạm vẫn phải đổi khi được yêu cầu.
   Tài khoản chỉ có vai khách bị từ chối trên luồng nhân viên.

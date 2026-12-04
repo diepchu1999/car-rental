@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router";
 import { AccountPanel } from "../features/account/components/AccountPanel";
+import { BankAccountPage } from "../features/bank-account/components/BankAccountPage";
+import { DocumentsPage } from "../features/documents/components/DocumentsPage";
 import { SearchPage } from "../features/search/components/SearchPage";
 import { takeReturnPath, withReturnPath } from "../lib/return-path";
 import { AppHeader } from "./AppHeader";
@@ -110,11 +112,23 @@ export function App({ services }: { services: WebServices }) {
           />
           <Route
             path="/giay-to"
-            element={signedIn ? <Section title="Giấy tờ" /> : login}
+            element={
+              signedIn ? (
+                <DocumentsPage api={services.api} onSignIn={session.signIn} />
+              ) : (
+                login
+              )
+            }
           />
           <Route
             path="/tai-khoan-ngan-hang"
-            element={signedIn ? <Section title="Tài khoản ngân hàng" /> : login}
+            element={
+              signedIn ? (
+                <BankAccountPage api={services.api} onSignIn={session.signIn} />
+              ) : (
+                login
+              )
+            }
           />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route

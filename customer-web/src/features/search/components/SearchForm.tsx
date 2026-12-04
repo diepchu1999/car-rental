@@ -24,7 +24,7 @@ function SearchSelect({
   value: string;
 }) {
   return (
-    <label className="search-field">
+    <label className="customer-field">
       {label}
       <select
         name={name}
@@ -169,7 +169,7 @@ export function SearchForm({
               date={startDay}
               onChange={setStartDay}
             />
-            <label className="search-field">
+            <label className="customer-field">
               Giờ nhận
               <input
                 type="time"
@@ -183,7 +183,7 @@ export function SearchForm({
               date={endDay}
               onChange={setEndDay}
             />
-            <label className="search-field">
+            <label className="customer-field">
               Giờ trả
               <input
                 type="time"
@@ -203,7 +203,7 @@ export function SearchForm({
               options={{ DAILY: "Theo ngày", HOURLY: "Theo giờ" }}
               value={initial.get("rentalType") ?? "DAILY"}
             />
-            <label className="search-field">
+            <label className="customer-field">
               Bán kính (km)
               <input
                 type="number"
@@ -241,7 +241,7 @@ export function SearchForm({
           </label>
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="search-field">
+          <label className="customer-field">
             Số chỗ
             <select name="seats" defaultValue={initial.get("seats") ?? ""}>
               <option value="">Tất cả</option>
@@ -258,15 +258,15 @@ export function SearchForm({
             options={{ "": "Tất cả", ...transmissionLabels }}
             value={initial.get("transmission") ?? ""}
           />
-          <label className="search-field">
+          <label className="customer-field">
             Hãng xe
             <input name="make" defaultValue={initial.get("make") ?? ""} />
           </label>
-          <label className="search-field">
+          <label className="customer-field">
             Dòng xe
             <input name="model" defaultValue={initial.get("model") ?? ""} />
           </label>
-          <label className="search-field">
+          <label className="customer-field">
             Tiền thuê từ (₫)
             <input
               name="minRentalAmount"
@@ -274,7 +274,7 @@ export function SearchForm({
               defaultValue={initial.get("minRentalAmount") ?? ""}
             />
           </label>
-          <label className="search-field">
+          <label className="customer-field">
             Tiền thuê đến (₫)
             <input
               name="maxRentalAmount"
