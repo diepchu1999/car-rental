@@ -162,7 +162,7 @@ describe("Khung app khách", () => {
 
     open("/auth/callback?code=passive&state=pending");
     showApp(async () => true);
-    await screen.findByRole("heading", { name: "Đơn của tôi" });
+    await screen.findByRole("heading", { name: "Chi tiết đơn thuê" });
     expect(window.location.pathname).toBe(destination);
     expect(window.sessionStorage.getItem(returnKey)).toBeNull();
   });

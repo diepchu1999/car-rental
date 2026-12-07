@@ -1,0 +1,344 @@
+// @vitest-environment jsdom
+import { createApiClient, messageForErrorCode } from "@car-rental/web-shared";
+import type { components } from "@car-rental/web-shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { App } from "../../../app/App";
+import type { Booking, Quote, QuoteInput } from "../api/customer-bookings";
+
+const startAt = "2099-06-01T02:00:00Z";
+const endAt = "2099-06-01T08:00:00Z";
+const selection = {
+  vehicleCode: "XE-TEST01",
+  startAt,
+  endAt,
+  driveMode: "SELF_DRIVE",
+  pickupMethod: "BRANCH",
+  rentalType: "HOURLY",
+} satisfies QuoteInput;
+const criteria = new URLSearchParams({
+  latitude: "10.76",
+  longitude: "106.66",
+  startInclusive: startAt,
+  endExclusive: endAt,
+  rentalType: selection.rentalType,
+  driveMode: selection.driveMode,
+  radiusKm: "8",
+}).toString();
+const quoteSearch = `?${criteria}&vehicle=${selection.vehicleCode}`;
+const quotesPath = "/api/v1/client/quotes";
+const bookingsPath = "/api/v1/client/bookings";
+const quote = {
+  code: "BG-TEST01",
+  ...selection,
+  vehicle: { code: selection.vehicleCode, make: "Toyota", model: "Vios" },
+  branch: {
+    code: "CN-TEST01",
+    name: "Chi nhánh Trung tâm",
+    address: "25 Đường A",
+  },
+  lines: [
+    { type: "HOURLY_PACKAGE", amount: 600000, startAt, hours: 4 },
+    {
+      type: "OVERAGE_HOURS",
+      amount: 200000,
+      startAt: "2099-06-01T06:00:00Z",
+      hours: 2,
+    },
+  ],
+  rentalAmount: 800000,
+  insuranceFee: 47000,
+  totalAmount: 847000,
+} satisfies Quote;
+const booking = {
+  ...quote,
+  code: "DT-9906-TEST01",
+  branchCode: quote.branch.code,
+  status: "PENDING_PAYMENT",
+  deposit: 258000,
+  balance: 589000,
+} satisfies Booking;
+
+function ok(data: unknown, status = 200) {
+  return Response.json({ success: true, data, error: null }, { status });
+}
+
+function fail(code: components["schemas"]["ErrorCode"], status: number) {
+  return Response.json(
+    { success: false, data: null, error: { code } },
+    { status },
+  );
+}
+
+function showFlow(
+  path: string,
+  answer: (request: Request, url: URL) => Response | Promise<Response>,
+) {
+  window.history.replaceState(null, "", path);
+  const requests: Request[] = [];
+  const fetch = vi.fn<typeof globalThis.fetch>(async (request) => {
+    if (!(request instanceof Request)) throw new Error("Expected a Request");
+    requests.push(request);
+    return answer(request, new URL(request.url));
+  });
+  const auth = {
+    initialize: async () => true,
+    login: vi.fn(async () => {}),
+    logout: vi.fn(async () => {}),
+    getAccessToken: async () => "test-customer",
+  };
+  const api = createApiClient({
+    clientVersion: "0.0.1",
+    getAccessToken: auth.getAccessToken,
+    origin: "http://localhost:5173",
+    fetch,
+  });
+  const view = render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>
+        <App services={{ auth, api }} />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  return { requests, unmount: view.unmount };
+}
+
+function bookingPosts(requests: Request[]) {
+  return requests.filter(
+    (request) =>
+      request.method === "POST" &&
+      new URL(request.url).pathname === bookingsPath,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
+
+it("tạo một báo giá từ đúng lựa chọn và đọc lại bằng mã sau khi tải trang", async () => {
+  const freshQuote = {
+    ...quote,
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  const first = showFlow(`/bao-gia${quoteSearch}`, (request) =>
+    ok(freshQuote, request.method === "POST" ? 201 : 200),
+  );
+  await screen.findByText("Toyota Vios");
+  const [post, ...otherPosts] = first.requests.filter(
+    (request) => request.method === "POST",
+  );
+  expect(otherPosts).toHaveLength(0);
+  expect(post?.url).toBe(`http://localhost:5173${quotesPath}`);
+  expect(post?.headers.get("Authorization")).toBe("Bearer test-customer");
+  expect(await post?.json()).toEqual(selection);
+  expect(window.location.pathname + window.location.search).toBe(
+    `/bao-gia/${quote.code}${quoteSearch}`,
+  );
+  expect(screen.getByText("Gói thuê theo giờ · 4 giờ")).toBeTruthy();
+  expect(screen.getByText("Giờ thuê vượt gói · 2 giờ")).toBeTruthy();
+  expect(
+    screen.getByText("Phí bảo hiểm").nextElementSibling?.textContent,
+  ).toMatch(/47\.000/);
+  expect(screen.getByText("Tổng cộng").nextElementSibling?.textContent).toMatch(
+    /847\.000/,
+  );
+  expect(screen.getByText("Số tiền cọc hiện sau khi tạo đơn.")).toBeTruthy();
+  expect(screen.queryByText("Phần còn lại")).toBeNull();
+  first.unmount();
+
+  const reread = showFlow(
+    window.location.pathname + window.location.search,
+    () =>
+      ok({ ...freshQuote, branch: { ...quote.branch, address: "30 Đường B" } }),
+  );
+  await screen.findByText("30 Đường B");
+  expect(reread.requests.every((request) => request.method === "GET")).toBe(
+    true,
+  );
+  expect(reread.requests.at(-1)?.url).toBe(
+    `http://localhost:5173${quotesPath}/${quote.code}`,
+  );
+});
+
+it("chặn hai lần bấm và phát lại cùng UUID sau khi mất phản hồi tạo đơn", async () => {
+  const now = Date.now();
+  const deadline = now + 60000;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  let rejectRequest!: (error: Error) => void;
+  const lostResponse = new Promise<Response>((_, reject) => {
+    rejectRequest = reject;
+  });
+  let attempts = 0;
+  const { requests, unmount } = showFlow(
+    `/bao-gia/${quote.code}`,
+    (request, url) => {
+      if (request.method === "POST") {
+        return ++attempts === 1 ? lostResponse : ok(booking, 201);
+      }
+      return url.pathname.startsWith(quotesPath)
+        ? ok({ ...quote, expiresAt: new Date(deadline).toISOString() })
+        : ok(booking);
+    },
+  );
+  const book = await screen.findByRole("button", { name: "Đặt xe" });
+  expect(bookingPosts(requests)).toHaveLength(0);
+  act(() => {
+    fireEvent.click(book);
+    fireEvent.click(book);
+  });
+  await waitFor(() => expect(bookingPosts(requests)).toHaveLength(1));
+  clock.mockReturnValue(deadline + 1);
+  await act(async () => rejectRequest(new TypeError("Failed to fetch")));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    messageForErrorCode("INTERNAL_ERROR"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Đặt xe" }));
+  await screen.findByText(`${booking.code} · Chờ trả cọc`);
+  const posts = bookingPosts(requests);
+  expect(posts).toHaveLength(2);
+  const key = posts[0]?.headers.get("Idempotency-Key");
+  expect(key).toMatch(
+    /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i,
+  );
+  expect(posts[1]?.headers.get("Idempotency-Key")).toBe(key);
+  for (const request of posts)
+    expect(await request.json()).toEqual({ quoteCode: quote.code });
+  expect(window.location.pathname).toBe(`/don-cua-toi/${booking.code}`);
+  expect(screen.getByText("Cọc").nextElementSibling?.textContent).toMatch(
+    /258\.000/,
+  );
+  expect(
+    screen.getByText("Phần còn lại").nextElementSibling?.textContent,
+  ).toMatch(/589\.000/);
+  expect(window.sessionStorage.length).toBe(0);
+  expect(window.localStorage.length).toBe(0);
+
+  unmount();
+  const reread = showFlow(window.location.pathname, () =>
+    ok({
+      ...booking,
+      vehicle: null,
+      branch: null,
+    }),
+  );
+  await screen.findByText("Không còn tra được thông tin xe.");
+  expect(screen.getByText(/XE-TEST01/)).toBeTruthy();
+  expect(screen.getByText(/CN-TEST01/)).toBeTruthy();
+  expect(
+    screen.getByText("Không còn tra được thông tin chi nhánh."),
+  ).toBeTruthy();
+  expect(reread.requests.every((request) => request.method === "GET")).toBe(
+    true,
+  );
+});
+
+it("lấy báo giá mới khi server báo hết hạn và dùng UUID khác cho báo giá mới", async () => {
+  const replacement = { ...quote, code: "BG-TEST02" };
+  const { requests } = showFlow(`/bao-gia/${quote.code}`, (request, url) => {
+    if (request.method === "POST") {
+      if (url.pathname === quotesPath) return ok(replacement, 201);
+      return bookingPosts(requests).length === 1
+        ? fail("QUOTE_EXPIRED", 422)
+        : ok(booking, 201);
+    }
+    if (url.pathname.endsWith(replacement.code)) return ok(replacement);
+    return url.pathname.startsWith(quotesPath) ? ok(quote) : ok(booking);
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Tạo báo giá mới" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
+  await screen.findByText(`${booking.code} · Chờ trả cọc`);
+  const renewal = requests.find(
+    (request) =>
+      request.method === "POST" && new URL(request.url).pathname === quotesPath,
+  );
+  expect(await renewal?.json()).toEqual(selection);
+  const posts = bookingPosts(requests);
+  expect(posts).toHaveLength(2);
+  expect(posts[1]?.headers.get("Idempotency-Key")).not.toBe(
+    posts[0]?.headers.get("Idempotency-Key"),
+  );
+  expect(await posts[1]?.json()).toEqual({ quoteCode: replacement.code });
+});
+
+it("hiện báo giá đã hết hạn khi mở lại và giữ mã xe nếu thiếu dữ liệu hiển thị", async () => {
+  const { requests } = showFlow(`/bao-gia/${quote.code}`, () =>
+    ok({
+      ...quote,
+      expiresAt: "2000-06-01T02:00:00Z",
+      vehicle: null,
+      branch: null,
+    }),
+  );
+  await screen.findByRole("button", { name: "Tạo báo giá mới" });
+  expect(screen.getByText("Báo giá đã hết hạn.")).toBeTruthy();
+  expect(screen.getByText(/XE-TEST01/)).toBeTruthy();
+  expect(
+    screen.getByText("Không còn tra được thông tin chi nhánh."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Đặt xe" })).toBeNull();
+  expect(bookingPosts(requests)).toHaveLength(0);
+});
+
+it("chỉ đọc trang đầu để dẫn tới đơn đang chờ trả cọc", async () => {
+  const { requests } = showFlow(`/bao-gia/${quote.code}`, (request, url) => {
+    if (request.method === "POST")
+      return fail("BOOKING_PENDING_PAYMENT_EXISTS", 409);
+    return url.pathname === bookingsPath
+      ? ok({ items: [booking], hasMore: true, nextCursor: "next-page" })
+      : ok(quote);
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
+  const link = await screen.findByRole("link", {
+    name: "Mở đơn đang chờ trả cọc",
+  });
+  expect(link.getAttribute("href")).toBe(`/don-cua-toi/${booking.code}`);
+  expect(
+    requests
+      .filter(
+        (request) =>
+          request.method === "GET" &&
+          new URL(request.url).pathname === bookingsPath,
+      )
+      .map((request) => new URL(request.url).search),
+  ).toEqual(["?limit=1"]);
+});
+
+it.each([
+  ["VEHICLE_NOT_AVAILABLE", 409, "Tìm xe khác cùng khung giờ", `/?${criteria}`],
+  ["IDENTITY_CARD_NOT_VERIFIED", 403, "Về Giấy tờ", "/giay-to"],
+  ["DRIVER_LICENSE_NOT_VERIFIED", 403, "Về Giấy tờ", "/giay-to"],
+  ["IDEMPOTENCY_KEY_REUSED", 409, "Về trang tìm xe", `/?${criteria}`],
+] as const)(
+  "hiện lỗi %s và dẫn tới cách xử lý",
+  async (code, status, label, href) => {
+    showFlow(`/bao-gia/${quote.code}${quoteSearch}`, (request) =>
+      request.method === "POST" ? fail(code, status) : ok(quote),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      messageForErrorCode(code),
+    );
+    expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(
+      href,
+    );
+    if (code === "IDEMPOTENCY_KEY_REUSED") {
+      expect(screen.queryByRole("button", { name: "Đặt xe" })).toBeNull();
+    }
+  },
+);

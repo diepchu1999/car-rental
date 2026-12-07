@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router";
 import { AccountPanel } from "../features/account/components/AccountPanel";
 import { BankAccountPage } from "../features/bank-account/components/BankAccountPage";
+import { BookingDetailPage } from "../features/booking/components/BookingDetailPage";
+import { QuotePage } from "../features/booking/components/QuotePage";
 import { DocumentsPage } from "../features/documents/components/DocumentsPage";
 import { SearchPage } from "../features/search/components/SearchPage";
 import { takeReturnPath, withReturnPath } from "../lib/return-path";
@@ -103,8 +105,27 @@ export function App({ services }: { services: WebServices }) {
             }
           />
           <Route
-            path="/bao-gia/*"
-            element={signedIn ? <Section title="Báo giá" /> : login}
+            path="/bao-gia/:code?"
+            element={
+              signedIn ? (
+                <QuotePage api={services.api} onSignIn={session.signIn} />
+              ) : (
+                login
+              )
+            }
+          />
+          <Route
+            path="/don-cua-toi/:code"
+            element={
+              signedIn ? (
+                <BookingDetailPage
+                  api={services.api}
+                  onSignIn={session.signIn}
+                />
+              ) : (
+                login
+              )
+            }
           />
           <Route
             path="/don-cua-toi/*"
