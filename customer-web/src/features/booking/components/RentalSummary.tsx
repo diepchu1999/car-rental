@@ -1,4 +1,4 @@
-import type { Booking, Quote } from "../api/customer-bookings";
+import type { Booking, BookingListItem, Quote } from "../api/customer-bookings";
 
 const money = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -21,11 +21,11 @@ const dayLabels: Record<string, string | undefined> = {
   HOLIDAY: "Ngày lễ",
 };
 
-function formatMoney(amount: number | undefined) {
+export function formatMoney(amount: number | undefined) {
   return amount === undefined ? "Chưa có thông tin" : money.format(amount);
 }
 
-function formatDateTime(value: string | undefined) {
+export function formatDateTime(value: string | undefined) {
   const timestamp = Date.parse(value ?? "");
   return Number.isFinite(timestamp)
     ? dateTime.format(timestamp)
@@ -33,7 +33,7 @@ function formatDateTime(value: string | undefined) {
 }
 
 /** Dùng thông tin hiển thị hiện tại và mã nghiệp vụ server trả về (BR-808). */
-export function RentalSummary({ rental }: { rental: Quote | Booking }) {
+export function RentalSummary({ rental }: { rental: Quote | BookingListItem }) {
   const { vehicle, vehicleCode, branch, startAt, endAt } = rental;
   const branchCode = "branchCode" in rental ? rental.branchCode : undefined;
   return (

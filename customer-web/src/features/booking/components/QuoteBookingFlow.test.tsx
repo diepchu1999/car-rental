@@ -9,9 +9,10 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../../app/App";
 import type { Booking, Quote, QuoteInput } from "../api/customer-bookings";
 
@@ -123,9 +124,294 @@ function bookingPosts(requests: Request[]) {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
   window.sessionStorage.clear();
   window.localStorage.clear();
+});
+
+describe("Danh sách và chi tiết đơn của khách", () => {
+  const detailPath = `/don-cua-toi/${booking.code}`;
+  const transfer = {
+    accountNumber: "0000123456",
+    accountHolder: "LOCAL TEST COMPANY",
+    bankCode: "LOCAL-TEST-BANK",
+    amount: booking.deposit,
+    content: booking.code,
+  };
+
+  function pendingBooking(now = Date.now()) {
+    return {
+      ...booking,
+      depositTransfer: transfer,
+      depositStatus: "PENDING",
+      depositDeclaredAt: null,
+      holdExpiresAt: new Date(now + 120_000).toISOString(),
+    } satisfies Booking;
+  }
+
+  it("đọc từng trang theo cursor nguyên bản và mở được chi tiết đơn", async () => {
+    const opaqueCursor = "opaque+page/=2";
+    const older = { ...booking, code: "DT-9906-OLDER1", status: "CANCELLED" };
+    const { requests } = showFlow("/don-cua-toi", (_request, url) => {
+      if (url.pathname !== bookingsPath) return ok(older);
+      if (url.searchParams.has("cursor")) {
+        return ok({ items: [older], hasMore: false, nextCursor: null });
+      }
+      return ok({ items: [booking], hasMore: true, nextCursor: opaqueCursor });
+    });
+    await screen.findByRole("link", { name: `Xem đơn ${booking.code}` });
+    expect(requests.at(-1)?.url).toBe(`http://localhost:5173${bookingsPath}`);
+    const requestsBeforeNextPage = requests.length;
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm đơn" }));
+    const olderLink = await screen.findByRole("link", {
+      name: `Xem đơn ${older.code}`,
+    });
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Xem thêm đơn" })).toBeNull();
+    const listReads = requests
+      .slice(requestsBeforeNextPage)
+      .map((request) => new URL(request.url))
+      .filter((url) => url.pathname === bookingsPath);
+    expect(listReads.map((url) => url.searchParams.get("cursor"))).toEqual([
+      opaqueCursor,
+    ]);
+    fireEvent.click(olderLink);
+    await screen.findByText(`${older.code} · Đã huỷ`);
+    expect(requests.at(-1)?.url).toBe(
+      `http://localhost:5173${bookingsPath}/${older.code}`,
+    );
+  });
+
+  it("hiện trạng thái trống khi khách chưa có đơn", async () => {
+    showFlow("/don-cua-toi", () =>
+      ok({ items: [], hasMore: false, nextCursor: null }),
+    );
+    await screen.findByText("Bạn chưa có đơn thuê.");
+    expect(
+      within(screen.getByRole("main"))
+        .getByRole("link", { name: "Tìm xe" })
+        .getAttribute("href"),
+    ).toBe("/");
+  });
+
+  it("sao chép nguyên bản thông tin chuyển cọc từ đơn", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal(
+      "navigator",
+      Object.create(navigator, {
+        clipboard: { value: { writeText } },
+      }),
+    );
+    showFlow(detailPath, () => ok(pendingBooking()));
+    await screen.findByRole("heading", { name: "Thông tin chuyển khoản cọc" });
+    expect(screen.getByText("0000123456")).toBeTruthy();
+    expect(screen.getByText("LOCAL TEST COMPANY")).toBeTruthy();
+    expect(
+      screen.getByText("Số tiền cọc").nextElementSibling?.textContent,
+    ).toMatch(/258\.000/);
+    for (const label of [
+      "số tài khoản",
+      "số tiền cọc",
+      "nội dung chuyển khoản",
+    ]) {
+      fireEvent.click(
+        screen.getByRole("button", { name: `Sao chép ${label}` }),
+      );
+    }
+    expect(writeText.mock.calls).toEqual([
+      ["0000123456"],
+      ["258000"],
+      [booking.code],
+    ]);
+    await screen.findByText("Đã sao chép nội dung chuyển khoản.");
+  });
+
+  it("gửi báo chuyển cọc một lần và lấy hạn mới từ response", async () => {
+    const now = Date.now();
+    const pending = pendingBooking(now);
+    const updated = {
+      ...pending,
+      depositStatus: "DECLARED",
+      depositDeclaredAt: new Date(now).toISOString(),
+      holdExpiresAt: new Date(now + 3 * 3_600_000).toISOString(),
+    };
+    let complete!: (response: Response) => void;
+    const declaration = new Promise<Response>((resolve) => {
+      complete = resolve;
+    });
+    const { requests } = showFlow(detailPath, (request) =>
+      request.method === "POST" ? declaration : ok(pending),
+    );
+    expect((await screen.findByRole("timer")).textContent).toMatch(
+      /^00:0[12]:/,
+    );
+    const submit = screen.getByRole("button", { name: "Tôi đã chuyển khoản" });
+    act(() => {
+      fireEvent.click(submit);
+      fireEvent.click(submit);
+    });
+    await waitFor(() =>
+      expect(requests.filter(({ method }) => method === "POST")).toHaveLength(
+        1,
+      ),
+    );
+    const post = requests.find(({ method }) => method === "POST");
+    expect(post?.url).toBe(
+      `http://localhost:5173${bookingsPath}/${booking.code}/deposit-declarations`,
+    );
+    expect(post?.body).toBeNull();
+    expect(post?.headers.has("Idempotency-Key")).toBe(false);
+    await act(async () => complete(ok(updated)));
+    await screen.findByText("Đã báo chuyển cọc. Đang chờ kế toán đối chiếu.");
+    expect(screen.getByRole("timer").textContent).toMatch(
+      /^(03:00:00|02:59:\d\d)$/,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Tôi đã chuyển khoản" }),
+    ).toBeNull();
+  });
+
+  it.each(["mất phản hồi", "đã báo ở tab khác"])(
+    "đọc lại đơn sau khi báo chuyển cọc gặp %s",
+    async (scenario) => {
+      const pending = pendingBooking();
+      let handled = false;
+      const { requests } = showFlow(detailPath, async (request) => {
+        if (request.method === "POST") {
+          handled = true;
+          if (scenario === "mất phản hồi")
+            throw new TypeError("Failed to fetch");
+          return fail("DEPOSIT_ALREADY_DECLARED", 409);
+        }
+        return ok(
+          handled ? { ...pending, depositStatus: "DECLARED" } : pending,
+        );
+      });
+      const submit = await screen.findByRole("button", {
+        name: "Tôi đã chuyển khoản",
+      });
+      const requestsBeforeSubmit = requests.length;
+      fireEvent.click(submit);
+      await screen.findByText("Đã báo chuyển cọc. Đang chờ kế toán đối chiếu.");
+      expect(
+        requests.slice(requestsBeforeSubmit).map(({ method }) => method),
+      ).toEqual(["POST", "GET"]);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Tôi đã chuyển khoản" }),
+      ).toBeNull();
+    },
+  );
+
+  it("dẫn khách tới đăng ký ngân hàng theo lỗi của backend", async () => {
+    showFlow(detailPath, (request) =>
+      request.method === "POST"
+        ? fail("BANK_ACCOUNT_REQUIRED", 422)
+        : ok(pendingBooking()),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Tôi đã chuyển khoản" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      messageForErrorCode("BANK_ACCOUNT_REQUIRED"),
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Đăng ký tài khoản ngân hàng" })
+        .getAttribute("href"),
+    ).toBe("/tai-khoan-ngan-hang");
+  });
+
+  it("về 0 thì đọc lại đơn và bỏ hướng dẫn chuyển khoản ngay khi chờ server", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = Date.now();
+    const pending = {
+      ...pendingBooking(now),
+      holdExpiresAt: new Date(now + 100).toISOString(),
+    };
+    let finish!: (response: Response) => void;
+    const reread = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    let expireRequested = false;
+    let autoRefreshFinished = false;
+    const { requests } = showFlow(detailPath, () => {
+      if (autoRefreshFinished) return ok({ ...pending, status: "CANCELLED" });
+      return expireRequested ? reread : ok(pending);
+    });
+    await screen.findByRole("heading", { name: "Thông tin chuyển khoản cọc" });
+    const requestsBeforeExpiry = requests.length;
+    expireRequested = true;
+    vi.setSystemTime(now + 100);
+    await waitFor(() =>
+      expect(requests).toHaveLength(requestsBeforeExpiry + 1),
+    );
+    expect(screen.getByRole("timer").textContent).toBe("00:00:00");
+    expect(
+      screen.queryByRole("heading", { name: "Thông tin chuyển khoản cọc" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Tôi đã chuyển khoản" }),
+    ).toBeNull();
+    await act(async () => finish(ok(pending)));
+    const refresh = await screen.findByRole("button", {
+      name: "Cập nhật trạng thái",
+    });
+    expect(screen.getByText(`${booking.code} · Chờ trả cọc`)).toBeTruthy();
+    expect(requests).toHaveLength(requestsBeforeExpiry + 1);
+    autoRefreshFinished = true;
+    fireEvent.click(refresh);
+    await screen.findByText(`${booking.code} · Đã huỷ`);
+    expect(
+      requests.slice(requestsBeforeExpiry).map(({ method }) => method),
+    ).toEqual(["GET", "GET"]);
+    expect(screen.queryByRole("button", { name: "Huỷ đơn" })).toBeNull();
+  });
+
+  it("cho huỷ đơn cũ khi có xác nhận và giữ dữ liệu giá sau khi huỷ", async () => {
+    const legacy = { ...pendingBooking(), depositTransfer: null };
+    const { requests } = showFlow(detailPath, (request) =>
+      ok(
+        request.method === "POST" ? { ...legacy, status: "CANCELLED" } : legacy,
+      ),
+    );
+    await screen.findByText("Đơn này chưa có thông tin chuyển khoản cọc.");
+    expect(
+      screen.queryByRole("button", { name: "Tôi đã chuyển khoản" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Giữ đơn" }));
+    expect(requests.every(({ method }) => method === "GET")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Xác nhận huỷ đơn" }),
+    );
+    await screen.findByText(`${booking.code} · Đã huỷ`);
+    const posts = requests.filter(({ method }) => method === "POST");
+    expect(posts.map(({ url }) => new URL(url).pathname)).toEqual([
+      `${bookingsPath}/${booking.code}/cancel`,
+    ]);
+    expect(posts[0]?.body).toBeNull();
+    expect(screen.getByText("Cọc").nextElementSibling?.textContent).toMatch(
+      /258\.000/,
+    );
+    expect(screen.queryByRole("button", { name: "Huỷ đơn" })).toBeNull();
+  });
+
+  it.each([
+    ["CONFIRMED", "Đã xác nhận"],
+    ["FUTURE_STATUS", "Chưa rõ trạng thái"],
+  ])("chỉ đọc đơn ở trạng thái %s", async (status, label) => {
+    showFlow(detailPath, () => ok({ ...pendingBooking(), status }));
+    await screen.findByText(`${booking.code} · ${label}`);
+    expect(
+      screen.queryByRole("heading", { name: "Thông tin chuyển khoản cọc" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Huỷ đơn" })).toBeNull();
+  });
 });
 
 it("tạo một báo giá từ đúng lựa chọn và đọc lại bằng mã sau khi tải trang", async () => {

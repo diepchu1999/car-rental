@@ -6,6 +6,7 @@ import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router";
 import { AccountPanel } from "../features/account/components/AccountPanel";
 import { BankAccountPage } from "../features/bank-account/components/BankAccountPage";
 import { BookingDetailPage } from "../features/booking/components/BookingDetailPage";
+import { BookingListPage } from "../features/booking/components/BookingListPage";
 import { QuotePage } from "../features/booking/components/QuotePage";
 import { DocumentsPage } from "../features/documents/components/DocumentsPage";
 import { SearchPage } from "../features/search/components/SearchPage";
@@ -38,10 +39,6 @@ function Login({
       </button>
     </section>
   );
-}
-
-function Section({ title }: { title: string }) {
-  return <h1 className="customer-title">{title}</h1>;
 }
 
 function AuthCallback() {
@@ -128,8 +125,14 @@ export function App({ services }: { services: WebServices }) {
             }
           />
           <Route
-            path="/don-cua-toi/*"
-            element={signedIn ? <Section title="Đơn của tôi" /> : login}
+            path="/don-cua-toi"
+            element={
+              signedIn ? (
+                <BookingListPage api={services.api} onSignIn={session.signIn} />
+              ) : (
+                login
+              )
+            }
           />
           <Route
             path="/giay-to"
