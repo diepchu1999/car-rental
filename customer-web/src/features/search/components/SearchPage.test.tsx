@@ -200,9 +200,14 @@ describe("Tìm xe công khai", () => {
   });
 
   it("đổi giờ theo lịch Việt Nam sang UTC và giữ đúng ngày khi mở URL", () => {
-    const early = readVietnamDate("2026-12-17T17:05:00.000Z");
-    expect(early?.getDate()).toBe(18);
-    expect(early?.getHours()).toBe(0);
+    const instant = "2026-12-17T17:05:00.000Z";
+    expect(
+      new Date(instant).getTimezoneOffset(),
+      "Vitest customer-web phải chạy theo giờ Los Angeles (UTC−08:00 ở fixture tháng 12).",
+    ).toBe(480);
+    const early = readVietnamDate(instant);
+    expect.soft(early?.getDate()).toBe(18);
+    expect.soft(early?.getHours()).toBe(0);
     if (!early) throw new Error("Thiếu ngày giờ hợp lệ.");
     expect(vietnamDateTimeToIso(early, "06:30")).toBe(
       "2026-12-17T23:30:00.000Z",
