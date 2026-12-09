@@ -8,6 +8,9 @@ package com.carrental.branch.adapter.out.persistence;
  */
 final class BranchSqlPaths {
 
+    /** Đọc các trường hiển thị BR-808 trong cùng một lô. */
+    static final String FIND_DISPLAY_BY_CODES = "sql/branch/find_branch_display_by_codes.sql";
+
     /** Tra chi nhánh từ ID nội bộ để trả mã nghiệp vụ qua API module. */
     static final String FIND_BY_ID = "sql/branch/find_branch_by_id.sql";
 

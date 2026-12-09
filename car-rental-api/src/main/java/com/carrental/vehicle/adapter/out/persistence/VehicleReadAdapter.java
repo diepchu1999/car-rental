@@ -3,6 +3,7 @@ package com.carrental.vehicle.adapter.out.persistence;
 import com.carrental.shared.sql.SqlLoader;
 import com.carrental.vehicle.application.port.out.ReadVehiclePort;
 import com.carrental.vehicle.application.view.VehicleDetail;
+import com.carrental.vehicle.application.view.VehicleDisplayDetail;
 import com.carrental.vehicle.application.view.VehicleSearchCandidate;
 import com.carrental.vehicle.application.query.ListSearchVehiclesQuery;
 import com.carrental.vehicle.domain.Vehicle;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.sql.Types;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Hiện thực cổng đọc xe bằng Native SQL và JDBC.
@@ -31,6 +33,7 @@ class VehicleReadAdapter implements ReadVehiclePort {
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
     private final String findByCodeSql;
+    private final String findDisplayByCodesSql;
     private final String findSearchCandidatesSql;
 
     /**
@@ -49,6 +52,7 @@ class VehicleReadAdapter implements ReadVehiclePort {
             SqlLoader sqlLoader
     ) {
         this.jdbcTemplate = jdbcTemplate;
+        this.findDisplayByCodesSql = sqlLoader.load(VehicleSqlPaths.FIND_DISPLAY_BY_CODES);
         this.findSearchCandidatesSql = sqlLoader.load(VehicleSqlPaths.FIND_SEARCH_CANDIDATES);
         this.findByCodeSql = sqlLoader.load(
                 VehicleSqlPaths.FIND_BY_CODE
@@ -104,6 +108,14 @@ class VehicleReadAdapter implements ReadVehiclePort {
         );
 
         return DataAccessUtils.optionalResult(vehicles);
+    }
+
+    /** Đọc một lô qua tham số có tên, trong schema do module sở hữu. */
+    @Override
+    public List<VehicleDisplayDetail> findDisplayByCodes(Set<String> codes) {
+        return jdbcTemplate.query(findDisplayByCodesSql, new MapSqlParameterSource("codes", codes),
+                (row, index) -> new VehicleDisplayDetail(row.getString("code"), row.getString("make"),
+                        row.getString("model"), row.getObject("branch_id", Long.class)));
     }
 
     /**

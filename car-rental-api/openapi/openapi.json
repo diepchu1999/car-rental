@@ -2771,6 +2771,13 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "branch" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BranchDisplayResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "branchCode" : {
             "type" : "string"
           },
@@ -2805,10 +2812,18 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "vehicle" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/VehicleDisplayResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "vehicleCode" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "branch", "vehicle" ]
       },
       "BookingReceiptResponse" : {
         "type" : "object",
@@ -2834,6 +2849,13 @@
           "balance" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "branch" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BranchDisplayResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "branchCode" : {
             "type" : "string"
@@ -2920,10 +2942,33 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "vehicle" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/VehicleDisplayResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "vehicleCode" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "branch", "vehicle" ]
+      },
+      "BranchDisplayResponse" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "code", "name" ]
       },
       "BranchResponse" : {
         "type" : "object",
@@ -3538,6 +3583,13 @@
       "QuoteResponse" : {
         "type" : "object",
         "properties" : {
+          "branch" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BranchDisplayResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "code" : {
             "type" : "string"
           },
@@ -3587,10 +3639,18 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "vehicle" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/VehicleDisplayResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "vehicleCode" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "branch", "vehicle" ]
       },
       "RecordBookingReceiptRequest" : {
         "type" : "object",
@@ -3692,10 +3752,19 @@
           "code" : {
             "type" : "string"
           },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "name" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "address", "code", "latitude", "longitude", "name" ]
       },
       "SearchVehicleResponse" : {
         "type" : "object",
@@ -3820,6 +3889,21 @@
           }
         },
         "required" : [ "accountHolder", "accountNumber", "bankCode" ]
+      },
+      "VehicleDisplayResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "make" : {
+            "type" : [ "string", "null" ]
+          },
+          "model" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "code", "make", "model" ]
       },
       "VehicleResponse" : {
         "type" : "object",

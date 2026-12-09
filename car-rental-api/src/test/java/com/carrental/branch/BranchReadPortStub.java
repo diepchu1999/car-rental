@@ -1,5 +1,7 @@
 package com.carrental.branch;
 
+import com.carrental.branch.application.view.BranchDisplayDetail;
+import java.util.Set;
 import com.carrental.branch.application.port.out.ReadBranchPort;
 import com.carrental.branch.application.query.ListNearbyBranchesQuery;
 import com.carrental.branch.application.view.BranchDetail;
@@ -10,6 +12,10 @@ import java.util.function.Function;
 
 /** Stub dùng cho các test cũ chỉ tra theo mã; gọi nhầm truy vấn bán kính phải làm test đỏ. */
 public final class BranchReadPortStub implements ReadBranchPort {
+    @Override public List<BranchDisplayDetail> findDisplayByCodes(Set<String> codes) {
+        throw new AssertionError("Unexpected display lookup.");
+    }
+
     private final Function<String, Optional<BranchDetail>> lookup;
 
     /** Nhận hành vi tra cứu do từng kịch bản quyết định. */

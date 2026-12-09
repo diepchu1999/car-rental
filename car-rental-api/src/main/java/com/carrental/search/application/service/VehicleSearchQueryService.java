@@ -110,7 +110,8 @@ class VehicleSearchQueryService implements SearchVehiclesUseCase {
         }
         return new SearchVehicleListItem(vehicle.id(), vehicle.code(), vehicle.make(), vehicle.model(),
                 vehicle.seats(), vehicle.transmission(), vehicle.fuelType(), vehicle.collateralFree(),
-                new SearchBranchSummary(branch.code(), branch.name(), branch.address()), branch.distanceMeters(), rentalAmount);
+                new SearchBranchSummary(branch.code(), branch.name(), branch.address(), branch.latitude(), branch.longitude()),
+                branch.distanceMeters(), rentalAmount);
     }
 
     /** Dùng chung khóa so sánh và khóa ghi cursor để không lệch thứ tự giữa hai trang. */

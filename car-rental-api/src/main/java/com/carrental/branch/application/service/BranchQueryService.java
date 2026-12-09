@@ -1,6 +1,7 @@
 package com.carrental.branch.application.service;
 
 import com.carrental.branch.application.port.in.FindBranchUseCase;
+import com.carrental.branch.application.port.in.FindBranchDisplayUseCase;
 import com.carrental.branch.application.port.in.FindBranchByIdUseCase;
 import com.carrental.branch.application.query.FindBranchByIdQuery;
 import com.carrental.branch.application.port.in.GetBranchUseCase;
@@ -9,6 +10,7 @@ import com.carrental.branch.application.port.out.ReadBranchPort;
 import com.carrental.branch.application.query.GetBranchQuery;
 import com.carrental.branch.application.query.ListNearbyBranchesQuery;
 import com.carrental.branch.application.view.BranchDetail;
+import com.carrental.branch.application.view.BranchDisplayDetail;
 import com.carrental.branch.application.view.BranchDistanceSummary;
 import com.carrental.identity.api.CallerDirectory;
 import com.carrental.identity.api.CallerRef;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Điều phối tra cứu chi nhánh theo mã hoặc bán kính (BR-003, BR-808).
@@ -26,7 +29,8 @@ import java.util.Optional;
  * Không ghi dữ liệu, không tính khoảng cách hoặc đọc dữ liệu module vehicle.
  */
 @Service
-class BranchQueryService implements GetBranchUseCase, FindBranchUseCase, FindBranchByIdUseCase, ListNearbyBranchesUseCase {
+class BranchQueryService implements GetBranchUseCase, FindBranchUseCase, FindBranchByIdUseCase,
+        ListNearbyBranchesUseCase, FindBranchDisplayUseCase {
     private final ReadBranchPort readBranchPort;
     private final CallerDirectory callers;
 
@@ -78,6 +82,13 @@ class BranchQueryService implements GetBranchUseCase, FindBranchUseCase, FindBra
     public Optional<BranchDetail> findById(FindBranchByIdQuery query) {
         Validations.required(query, "query");
         return readBranchPort.findById(query.id());
+    }
+
+    /** Đọc đúng tập mã đã chọn cho trang đơn, bỏ truy vấn khi tập rỗng (BR-808). */
+    @Override
+    @Transactional(readOnly = true)
+    public List<BranchDisplayDetail> findDisplayByCodes(Set<String> codes) {
+        return codes.isEmpty() ? List.of() : readBranchPort.findDisplayByCodes(codes);
     }
 
     /** Trả toàn bộ chi nhánh trong bán kính bằng một lượt đọc, chưa phân trang tìm xe. */

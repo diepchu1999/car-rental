@@ -1,0 +1,661 @@
+{
+  "info": {
+    "name": "Car Rental - Task 12 - Customer web",
+    "description": "Chọn environment Car Rental - Local. Dùng token ADMIN ở Authorization của collection và chạy cả folder Phần 1 bằng Runner từ request 01. Bước public đặt No Auth. Mỗi lượt tạo fixture riêng, mã đi tự động giữa các request. Phần 4 dùng token DOCUMENT_VERIFIER của một tài khoản khác khách, xử lý hồ sơ giả đã nộp từ Customer Web.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "admin-web",
+        "type": "string"
+      },
+      {
+        "key": "clientSecret",
+        "value": "",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "https://oauth.pstmn.io/v1/callback",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Part 1 - BR-808 public search",
+      "item": [
+        {
+          "name": "01 - Check ADMIN identity",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.variables.replaceIn('{{$guid}}');",
+                  "const date = new Date(Date.now() + 7 * 3600000 + 2 * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('t12Model', 'T12-' + id);",
+                  "pm.collectionVariables.set('t12Latitude', '10.77123');",
+                  "pm.collectionVariables.set('t12Longitude', '106.68234');",
+                  "pm.collectionVariables.set('t12Start', date + 'T03:00:00Z');",
+                  "pm.collectionVariables.set('t12End', date + 'T11:00:00Z');",
+                  "pm.collectionVariables.unset('t12BranchCode');",
+                  "pm.collectionVariables.unset('t12VehicleCode');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "const isAdmin = body.success === true && body.data.roles.includes('ADMIN');",
+                  "pm.test('ADMIN account', () => pm.expect(isAdmin).to.eql(true));",
+                  "if (!isAdmin) { pm.execution.setNextRequest(null); throw new Error('Select an ADMIN token and rerun the folder.'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/accounts/me",
+            "description": "BR-803/809: chỉ chuẩn bị fixture khi token là ADMIN của app nhân viên."
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Create branch at known coordinates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "pm.test('Branch created', () => pm.expect(body.data.code).to.match(/^CN-[A-Z0-9]{6}$/));",
+                  "pm.collectionVariables.set('t12BranchCode', body.data.code);",
+                  "pm.collectionVariables.set('t12BranchName', body.data.name);",
+                  "pm.collectionVariables.set('t12BranchAddress', body.data.address);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/branches",
+            "description": "BR-003/808: tạo chi nhánh local có tọa độ phân biệt rõ vĩ độ và kinh độ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Chi nhánh thử {{t12Model}}\",\n  \"address\": \"Địa chỉ thử {{t12Model}}\",\n  \"latitude\": {{t12Latitude}},\n  \"longitude\": {{t12Longitude}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Create vehicle belonging to the fixture branch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "pm.test('Vehicle created', () => pm.expect(body.data.code).to.match(/^XE-[A-Z0-9]{6}$/));",
+                  "pm.collectionVariables.set('t12VehicleCode', body.data.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/vehicles",
+            "description": "BR-003/010: tạo xe mẫu cho đúng chi nhánh và dòng xe chỉ dùng trong lượt này.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plateNumber\": \"{{t12Model}}\",\n  \"fuelType\": \"PETROL\",\n  \"branchCode\": \"{{t12BranchCode}}\",\n  \"seats\": 5,\n  \"transmission\": \"AUTOMATIC\",\n  \"make\": \"Toyota\",\n  \"model\": \"{{t12Model}}\",\n  \"dailyRate\": 1000000,\n  \"inspectionExpiresOn\": \"2035-01-01\",\n  \"liabilityInsuranceExpiresOn\": \"2035-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Submit vehicle for approval",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "pm.test('Pending approval', () => pm.expect(body.data.status).to.eql('PENDING_APPROVAL'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/vehicles/{{t12VehicleCode}}/submit-for-approval",
+            "description": "BR-010/018: đưa xe thử vào hàng chờ duyệt."
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Approve vehicle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "pm.test('Active vehicle', () => pm.expect(body.data.status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/vehicles/{{t12VehicleCode}}/approve",
+            "description": "BR-010/018: xe ACTIVE mới có thể xuất hiện trong tìm kiếm."
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Read public branch coordinates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "pm.test('Exactly this fixture vehicle', () => {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.items).to.have.lengthOf(1);",
+                  "  pm.expect(body.data.items[0].code).to.eql(pm.collectionVariables.get('t12VehicleCode'));",
+                  "});",
+                  "const item = body.data.items[0];",
+                  "pm.test('Public search omits ownership and internal identifiers', () => {",
+                  "  pm.expect(item).to.have.all.keys('code', 'make', 'model', 'seats', 'transmission', 'fuelType', 'collateralFree', 'branch', 'distanceMeters', 'rentalAmount');",
+                  "  pm.expect(item.branch).to.have.all.keys('code', 'name', 'address', 'latitude', 'longitude');",
+                  "});",
+                  "pm.test('Branch coordinates identify the correct pickup location', () => {",
+                  "  pm.expect(item.branch.code).to.eql(pm.collectionVariables.get('t12BranchCode'));",
+                  "  pm.expect(item.branch.name).to.eql(pm.collectionVariables.get('t12BranchName'));",
+                  "  pm.expect(item.branch.address).to.eql(pm.collectionVariables.get('t12BranchAddress'));",
+                  "  pm.expect(item.branch.latitude).to.be.closeTo(Number(pm.collectionVariables.get('t12Latitude')), 0.000001);",
+                  "  pm.expect(item.branch.longitude).to.be.closeTo(Number(pm.collectionVariables.get('t12Longitude')), 0.000001);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/public/vehicles?latitude={{t12Latitude}}&longitude={{t12Longitude}}&startInclusive={{t12Start}}&endExclusive={{t12End}}&rentalType=DAILY&driveMode=SELF_DRIVE&model={{t12Model}}",
+            "description": "BR-808/112: trả đúng tọa độ chi nhánh, không lộ thông tin sở hữu hoặc định danh nội bộ.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Reject an ownership filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                  "if (pm.response.code !== 400) { pm.execution.setNextRequest(null); throw new Error('Unexpected HTTP status. Check this response and rerun the folder.'); }",
+                  "const body = pm.response.json();",
+                  "pm.test('INVALID_REQUEST error envelope', () => {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.error.code).to.eql('INVALID_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-Platform",
+                "value": "web"
+              },
+              {
+                "key": "X-Client-Version",
+                "value": "0.0.1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/public/vehicles?latitude={{t12Latitude}}&longitude={{t12Longitude}}&startInclusive={{t12Start}}&endExclusive={{t12End}}&rentalType=DAILY&driveMode=SELF_DRIVE&model={{t12Model}}&ownershipType=COMPANY",
+            "description": "BR-112: cố tình gửi bộ lọc sở hữu phải nhận đúng mã lỗi.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Part 4 - Review documents submitted on Customer Web",
+      "description": "Dùng tài khoản DOCUMENT_VERIFIER khác khách. Mã GT lấy từ web, nhập một lần vào Collections → Variables. Mỗi thư mục dùng các hồ sơ PENDING của lượt hiện tại. Request bị bỏ qua nếu biến thiếu hoặc sai định dạng.",
+      "item": [
+        {
+          "name": "A - Verify identity card and driver license",
+          "description": "Điền t12WebIdentityCardCode và t12WebDriverLicenseCode bằng hai mã GT đang chờ trên web. Chạy cả A bằng Runner.",
+          "item": [
+            {
+              "name": "01 - Verify identity card",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const code = pm.variables.get('t12WebIdentityCardCode');",
+                      "if (typeof code !== 'string' || !/^GT-[A-Z0-9]{6}$/.test(code)) {",
+                      "  console.warn('Điền mã GT đang chờ vào biến t12WebIdentityCardCode của collection.');",
+                      "  pm.execution.setNextRequest(null);",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                      "pm.test('Response uses no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const payload = pm.response.json();",
+                      "pm.test('Review result for the submitted document', () => {",
+                      "  pm.expect(payload.success).to.eql(true);",
+                      "  pm.expect(payload.data.code).to.eql(pm.variables.get('t12WebIdentityCardCode'));",
+                      "  pm.expect(payload.data.status).to.eql('VERIFIED');",
+                      "  pm.expect(payload.data.documentType).to.eql('IDENTITY_CARD');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/v1/admin/documents/{{t12WebIdentityCardCode}}/verify",
+                "description": "BR-130: xử lý hồ sơ thử đang chờ do khách nộp trên web. Điền mã hồ sơ vào biến t12WebIdentityCardCode của collection trước khi chạy."
+              },
+              "response": []
+            },
+            {
+              "name": "02 - Verify driver license",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const code = pm.variables.get('t12WebDriverLicenseCode');",
+                      "if (typeof code !== 'string' || !/^GT-[A-Z0-9]{6}$/.test(code)) {",
+                      "  console.warn('Điền mã GT đang chờ vào biến t12WebDriverLicenseCode của collection.');",
+                      "  pm.execution.setNextRequest(null);",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                      "pm.test('Response uses no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const payload = pm.response.json();",
+                      "pm.test('Review result for the submitted document', () => {",
+                      "  pm.expect(payload.success).to.eql(true);",
+                      "  pm.expect(payload.data.code).to.eql(pm.variables.get('t12WebDriverLicenseCode'));",
+                      "  pm.expect(payload.data.status).to.eql('VERIFIED');",
+                      "  pm.expect(payload.data.documentType).to.eql('DRIVER_LICENSE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/v1/admin/documents/{{t12WebDriverLicenseCode}}/verify",
+                "description": "BR-130: xử lý hồ sơ thử đang chờ do khách nộp trên web. Điền mã hồ sơ vào biến t12WebDriverLicenseCode của collection trước khi chạy."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "B - Reject a newer submission",
+          "description": "Sau A, nộp một bản GPLX mới ở web. Điền t12WebRejectedDocumentCode bằng mã GT mới rồi chạy B. Bản cũ đã xác minh vẫn hiện trên web.",
+          "item": [
+            {
+              "name": "01 - Reject the newer driver license",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const code = pm.variables.get('t12WebRejectedDocumentCode');",
+                      "if (typeof code !== 'string' || !/^GT-[A-Z0-9]{6}$/.test(code)) {",
+                      "  console.warn('Điền mã GT đang chờ vào biến t12WebRejectedDocumentCode của collection.');",
+                      "  pm.execution.setNextRequest(null);",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Request ID is present', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string').and.not.empty);",
+                      "pm.test('Response uses no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "const payload = pm.response.json();",
+                      "pm.test('Review result for the submitted document', () => {",
+                      "  pm.expect(payload.success).to.eql(true);",
+                      "  pm.expect(payload.data.code).to.eql(pm.variables.get('t12WebRejectedDocumentCode'));",
+                      "  pm.expect(payload.data.status).to.eql('REJECTED');",
+                      "  pm.expect(payload.data.documentType).to.eql('DRIVER_LICENSE');",
+                      "  pm.expect(payload.data.rejectionCode).to.eql('ILLEGIBLE');",
+                      "  pm.expect(payload.data.rejectionNote).to.eql('Ghi chú thử local');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Client-Platform",
+                    "value": "web"
+                  },
+                  {
+                    "key": "X-Client-Version",
+                    "value": "0.0.1"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rejectionCode\": \"ILLEGIBLE\",\n  \"rejectionNote\": \"Ghi chú thử local\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/v1/admin/documents/{{t12WebRejectedDocumentCode}}/reject",
+                "description": "BR-130: xử lý hồ sơ thử đang chờ do khách nộp trên web. Điền mã hồ sơ vào biến t12WebRejectedDocumentCode của collection trước khi chạy."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "keycloakBaseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "realm",
+      "value": "car-rental",
+      "type": "string"
+    },
+    {
+      "key": "t12WebIdentityCardCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "t12WebDriverLicenseCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "t12WebRejectedDocumentCode",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

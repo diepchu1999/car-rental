@@ -1622,7 +1622,12 @@ Kết quả tìm kiếm chỉ ghi "cách 3,2 km" thì khách không biết đó 
 **Toạ độ chi nhánh cũng trả cho khách** trong kết quả tìm kiếm, để bản đồ cắm ghim nơi nhận xe. Chi nhánh là
 địa điểm công khai của công ty — địa chỉ vốn đã hiển thị. Vị trí của xe đối tác (giai đoạn 2) quyết riêng:
 hiện chính xác hay gần đúng.
-*Nguồn: Tech Owner duyệt 04/10/2026. Làm rõ 01/12/2026 trước Task 12: trả toạ độ chi nhánh.*
+
+**"Khi đặt xe"** gồm màn báo giá và màn đơn thuê — kể cả khi khách mở lại đơn từ lịch sử. Báo giá và đơn hiện
+tên, địa chỉ chi nhánh và hãng, dòng xe theo **giá trị hiện tại**, không đóng băng vào đơn: đây là thông tin
+chỉ đường, không phải điều khoản hay giá (ADR-0014). Chi nhánh chuyển địa chỉ thì khách phải tới địa chỉ mới.
+*Nguồn: Tech Owner duyệt 04/10/2026. Làm rõ 01/12/2026 trước Task 12: trả toạ độ chi nhánh; "khi đặt xe" gồm
+báo giá và đơn, đọc giá trị hiện tại.*
 
 ### BR-809 — Tài khoản nhân viên ✅ GĐ1
 - **Chỉ `ADMIN` tạo tài khoản nhân viên, gán vai và gán chi nhánh.** Không ai tự đăng ký làm nhân viên.

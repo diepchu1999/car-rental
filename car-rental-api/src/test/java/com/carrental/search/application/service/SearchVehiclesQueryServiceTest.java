@@ -355,7 +355,7 @@ class SearchVehiclesQueryServiceTest {
 
     /** Tạo hợp đồng chi nhánh với khoảng cách có thể kiểm chính xác. */
     private BranchSearchView branch(long id, double distance) {
-        return new BranchSearchView(id, "CN-%06d".formatted(id), "Branch " + id, "Address " + id, distance);
+        return new BranchSearchView(id, "CN-%06d".formatted(id), "Branch " + id, "Address " + id, 10.76, 106.66, distance);
     }
 
     /** Tạo hợp đồng xe không có loại sở hữu, đúng ranh giới R10. */

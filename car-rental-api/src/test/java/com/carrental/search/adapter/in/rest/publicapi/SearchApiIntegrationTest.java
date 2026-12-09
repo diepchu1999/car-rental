@@ -104,10 +104,15 @@ class SearchApiIntegrationTest {
         assertEquals("PETROL", first.path("fuelType").asString());
         assertTrue(first.path("collateralFree").booleanValue());
         assertEquals(0.0, first.path("distanceMeters").doubleValue(), 0.000001);
-        assertEquals(Set.of("code", "name", "address"), Set.copyOf(first.path("branch").propertyNames()));
+        assertEquals(Set.of("code", "name", "address", "latitude", "longitude"), Set.copyOf(first.path("branch").propertyNames()));
         assertEquals(origin.code(), first.path("branch").path("code").asString());
         assertEquals(origin.name(), first.path("branch").path("name").asString());
         assertEquals(origin.address(), first.path("branch").path("address").asString());
+        assertEquals(10.76, first.path("branch").path("latitude").doubleValue(), 0.000001);
+        assertEquals(106.66, first.path("branch").path("longitude").doubleValue(), 0.000001);
+        var secondBranch = data.path("items").get(1).path("branch");
+        assertEquals(10.761, secondBranch.path("latitude").doubleValue(), 0.000001);
+        assertEquals(106.66, secondBranch.path("longitude").doubleValue(), 0.000001);
         parameters.put("pickupMethod", "BRANCH");
         parameters.put("sort", "NEAREST");
         parameters.put("radiusKm", "10");

@@ -321,7 +321,7 @@ class QuoteApiIntegrationTest {
     /** Không có ID số, cấu hình hoặc lịch lễ trên response; các dòng là DTO đúng hợp đồng R12. */
     private JsonNode quoteSuccess(HttpResponse<String> response, int status) {
         var data = success(response, status);
-        assertEquals(Set.of("code", "vehicleCode", "startAt", "endAt", "rentalType", "driveMode", "pickupMethod",
+        assertEquals(Set.of("code", "vehicleCode", "vehicle", "branch", "startAt", "endAt", "rentalType", "driveMode", "pickupMethod",
                 "lines", "rentalAmount", "insuranceFee", "totalAmount", "expiresAt", "createdAt"), Set.copyOf(data.propertyNames()));
         assertTrue(data.path("code").asString().matches("BG-[0-9]{4}-[A-Z0-9]{6}"));
         for (var line : data.path("lines")) assertEquals(Set.of("type", "dayType", "startAt", "hours", "dailyRate", "uplift", "amount"),

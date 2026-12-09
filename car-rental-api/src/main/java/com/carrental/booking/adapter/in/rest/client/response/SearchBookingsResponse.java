@@ -1,6 +1,6 @@
 package com.carrental.booking.adapter.in.rest.client.response;
 
-import com.carrental.booking.application.view.BookingsPage;
+import com.carrental.booking.application.view.BookingDisplayPage;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -15,8 +15,8 @@ public record SearchBookingsResponse(
     public SearchBookingsResponse { items = List.copyOf(items); }
 
     /** Chuyển từng read model sang DTO, giữ nguyên metadata do application xác định. */
-    public static SearchBookingsResponse fromDomain(BookingsPage page) {
-        return new SearchBookingsResponse(page.items().stream().map(BookingListItemResponse::fromDomain).toList(),
+    public static SearchBookingsResponse fromDisplay(BookingDisplayPage page) {
+        return new SearchBookingsResponse(page.items().stream().map(BookingListItemResponse::fromDisplay).toList(),
                 page.nextCursor(), page.hasMore());
     }
 }

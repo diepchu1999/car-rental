@@ -519,17 +519,29 @@ sang backend ở máy local. Địa chỉ Keycloak và tên realm lấy từ `CA
 Nếu realm đã có từ trước, cập nhật [flow, redirect URI và origin](#cấu-hình-đăng-nhập-web-trên-realm-local-đã-có)
 trước khi mở app. Mở app bằng hostname `localhost` đã đăng ký với Keycloak.
 
-- [App khách](http://localhost:5173/) đăng nhập bằng số điện thoại và OTP. Khách mới đồng ý điều khoản
-  trên Keycloak rồi thấy mã tài khoản và thông tin từ `/api/v1/client/accounts/me`.
+- [App khách](http://localhost:5173/) mở trang **Tìm xe** công khai. Dùng vị trí của bạn hoặc đặt ghim
+  trên bản đồ, chọn ngày giờ thuê theo giờ Việt Nam rồi bấm **Tìm xe**. Bỏ trống bán kính để dùng
+  mặc định của backend. Khi bấm **Xem giá**, khách chưa đăng nhập được đưa qua Keycloak và quay lại
+  đúng xe cùng bộ lọc. Trang **Tài khoản** đọc `/api/v1/client/accounts/me`.
+- Bản đồ khi chạy dev lấy tile và dòng ghi nguồn từ `customer-web/config/map.local.json`. Có thể
+  đổi cả ba giá trị bằng `CAR_RENTAL_MAP_TILE_URL`, `CAR_RENTAL_MAP_ATTRIBUTION` và
+  `CAR_RENTAL_MAP_ATTRIBUTION_URL` trong `.env` ở gốc repo. Bản build dùng các biến cấu hình này
+  để bật tile. Dùng cấu hình tile công khai không chứa thông tin bí mật.
+- Trong app khách, mở **Giấy tờ** để nộp hai mặt CCCD và GPLX, xem bản nộp mới nhất và cập nhật trạng thái.
+  MinIO local phải chạy để trình duyệt tải ảnh bằng liên kết ký. Với HEIC, nếu trình duyệt không hiển thị
+  ảnh xem trước, khách vẫn có thể nộp tệp đã chọn. Dùng ảnh giả trong `postman/fixtures/documents/`
+  khi thử local. Mở **Ngân hàng** để xem hoặc cập nhật tài khoản nhận hoàn tiền.
 - [App nhân viên](http://localhost:5174/) đăng nhập bằng tài khoản nhân viên đã được cấp, mật khẩu
   và OTP rồi thấy thông tin từ `/api/v1/admin/accounts/me`. Mật khẩu tạm vẫn phải đổi khi được yêu cầu.
   Tài khoản chỉ có vai khách bị từ chối trên luồng nhân viên.
 - Dùng OTP thử từ log Keycloak, có thể xem bằng `docker compose logs --tail=100 keycloak` ở thư mục gốc.
   Đối chiếu SMS của lượt đăng nhập đang mở và chỉ dùng tài khoản thử.
-- Sau khi thấy thông tin tài khoản, tải lại trang. Phiên đúng client còn hiệu lực trở về trang tài khoản
-  mà không cần nhập lại. Trong DevTools, xem **Application → Local Storage** và **Session Storage**
-  của app để xác nhận không có access token, ID token hay refresh token.
-- Bấm **Đăng xuất** và kiểm đã quay về trang đăng nhập. Từ Console của app khách, chạy
+- Tải lại trang khi phiên của client còn hiệu lực để kiểm app khôi phục đúng trang đang mở. Trong
+  DevTools, xem **Application → Local Storage** và **Session Storage** của app để xác nhận không có
+  access token, ID token hay refresh token. App khách lưu tạm đường dẫn nội bộ trong Session Storage
+  để quay lại sau xác thực và xoá đường dẫn đã dùng.
+- Bấm **Đăng xuất** để về trang công khai của app khách hoặc trang đăng nhập của app nhân viên. Từ
+  Console của app khách, chạy
   `await fetch("/api/v1/client/accounts/me").then(response => response.status)`, mong đợi `401`.
   Với app nhân viên, thay đường dẫn bằng `/api/v1/admin/accounts/me`.
 

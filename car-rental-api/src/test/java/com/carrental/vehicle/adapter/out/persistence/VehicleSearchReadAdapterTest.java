@@ -54,6 +54,7 @@ class VehicleSearchReadAdapterTest {
         }
         verify(loader).load(VehicleSqlPaths.FIND_SEARCH_CANDIDATES);
         verify(loader).load(VehicleSqlPaths.FIND_BY_CODE);
+        verify(loader).load(VehicleSqlPaths.FIND_DISPLAY_BY_CODES);
         verifyNoMoreInteractions(loader, jdbc);
     }
 

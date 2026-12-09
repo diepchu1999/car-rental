@@ -70,6 +70,12 @@ loại ngày, phí tài xế, phí giao xe, **phí bảo hiểm dòng riêng**, 
 Gộp thành một con số là đi ngược yêu cầu minh bạch của nghiệp vụ (BR-231, BR-419), và làm mất điểm
 bán hàng mạnh nhất — khách không thấy mình được bảo hiểm.
 
+**Cọc và phần còn lại hiện trên đơn, không trên báo giá** (Tech Owner chốt 09/12/2026, sau review Task 12).
+Báo giá không có hai số này: tỷ lệ cọc thuộc `booking` (BR-201), `pricing` không biết. Frontend **không tự
+tính** 30% (§7) — màn báo giá ghi rõ số cọc hiện sau khi tạo đơn. Tạo đơn chưa thu tiền: khách thấy cọc
+và phần còn lại ngay trên màn đơn, và huỷ được đơn chờ trả cọc. Đưa cọc vào báo giá thì `pricing` phải
+hỏi `booking`, làm nặng thêm vòng phụ thuộc đã ghi ở module-map §5.
+
 ## 6. Auth
 Authorization Code + PKCE với Keycloak. Mỗi app là một client riêng với redirect URI riêng — realm local
 khai báo đúng địa chỉ dev server của từng app, không dùng ký tự đại diện.

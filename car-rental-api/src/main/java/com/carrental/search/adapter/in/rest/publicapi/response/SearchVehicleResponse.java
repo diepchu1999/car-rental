@@ -16,11 +16,11 @@ public record SearchVehicleResponse(String code, String make, String model, int 
     }
 
     /** Thông tin nơi nhận xe theo BR-003/808; không trả khóa chính của chi nhánh. */
-    @Schema(name = "SearchBranchResponse")
-    public record BranchResponse(String code, String name, String address) {
+    @Schema(name = "SearchBranchResponse", requiredProperties = {"code", "name", "address", "latitude", "longitude"})
+    public record BranchResponse(String code, String name, String address, double latitude, double longitude) {
         /** Chuyển dữ liệu hiển thị chi nhánh, giữ nguyên tên và địa chỉ. */
         public static BranchResponse fromDomain(SearchBranchSummary branch) {
-            return new BranchResponse(branch.code(), branch.name(), branch.address());
+            return new BranchResponse(branch.code(), branch.name(), branch.address(), branch.latitude(), branch.longitude());
         }
     }
 }

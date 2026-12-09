@@ -6,6 +6,8 @@ WITH origin AS (
                 AS public.geography) AS point
 )
 SELECT b.id, b.code, b.name, b.address,
+       public.ST_Y(CAST(b.location AS public.geometry)) AS latitude,
+       public.ST_X(CAST(b.location AS public.geometry)) AS longitude,
        public.ST_Distance(b.location, origin.point) AS distance_meters
 FROM branch.branch AS b
 CROSS JOIN origin

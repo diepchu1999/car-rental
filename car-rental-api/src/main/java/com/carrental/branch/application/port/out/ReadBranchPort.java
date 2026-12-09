@@ -1,10 +1,12 @@
 package com.carrental.branch.application.port.out;
 
 import com.carrental.branch.application.view.BranchDetail;
+import com.carrental.branch.application.view.BranchDisplayDetail;
 import com.carrental.branch.application.view.BranchDistanceSummary;
 import com.carrental.branch.application.query.ListNearbyBranchesQuery;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.List;
 
 /**
@@ -14,6 +16,9 @@ import java.util.List;
  * hoặc cách tổ chức câu truy vấn.
  */
 public interface ReadBranchPort {
+
+    /** Đọc thông tin hiển thị hiện tại BR-808 theo tập mã không rỗng. */
+    List<BranchDisplayDetail> findDisplayByCodes(Set<String> codes);
 
     /**
      * Tìm chi tiết chi nhánh theo mã nghiệp vụ.

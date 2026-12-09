@@ -8,6 +8,7 @@ import com.carrental.identity.config.HttpIdentityTestConfiguration;
 import com.carrental.identity.config.HttpIdentityTestConfiguration.TestJwtIssuer;
 import com.carrental.shared.sql.SqlLoader;
 import com.carrental.vehicle.application.port.out.ReadVehiclePort;
+import com.carrental.vehicle.api.VehicleDisplayDirectory;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
@@ -30,9 +31,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /**
@@ -61,6 +65,7 @@ class BookingApiIntegrationTest {
     @Autowired private ReadVehiclePort vehicles;
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private SqlLoader sql;
+    @MockitoSpyBean private VehicleDisplayDirectory vehicleDisplay;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     private com.carrental.payment.application.port.out.PaymentGateway paymentGateway;
     @MockitoBean(name = "applicationClock") private Clock clock;
@@ -85,6 +90,7 @@ class BookingApiIntegrationTest {
         var createdResponse = send("POST", PATH, body, owner.token(), key);
         var created = bookingSuccess(createdResponse, 201);
         String code = created.path("code").asString();
+        assertDisplay(created, created.path("vehicleCode").asString(), created.path("branchCode").asString());
         assertEquals(PATH + "/" + code, createdResponse.headers().firstValue("Location").orElseThrow());
         assertEquals(quote.path("code"), created.path("quoteCode"));
         for (String field : List.of("vehicleCode", "startAt", "endAt", "rentalType", "driveMode", "pickupMethod",
@@ -118,6 +124,82 @@ class BookingApiIntegrationTest {
         assertEquals(created.path("branchCode").asString(), stored.branchCode());
         assertEquals(owner.code(), stored.customerAccountCode());
         assertCounts(owner, stored.vehicleCode(), 1, 1);
+    }
+
+    /** Lỗi dữ liệu hiển thị xảy ra sau commit, nên cùng key vẫn phát lại đúng một đơn và một hold. */
+    @Test
+    void replaysCommittedBookingWhenFirstDisplayLookupFails() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        String vehicle = vehicle(5);
+        var quote = quote(owner, vehicle, "DAILY");
+        String key = UUID.randomUUID().toString();
+        doAnswer(invocation -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
+                    "Display lookup must start after the booking transaction commits.");
+            var committed = reads.searchOwned(owner.code(), null, 2);
+            assertEquals(1, committed.size(), "The booking must be visible before the display lookup.");
+            throw new IllegalStateException("Simulated post-commit display failure.");
+        }).doCallRealMethod().when(vehicleDisplay).findByCodes(Set.of(vehicle));
+
+        error(create(owner, quote, key), 500, "INTERNAL_ERROR");
+        var committed = reads.searchOwned(owner.code(), null, 2);
+        assertEquals(1, committed.size());
+        var replay = bookingSuccess(create(owner, quote, key), 201);
+        assertEquals(committed.getFirst().code(), replay.path("code").asString());
+        assertDisplay(replay, vehicle, committed.getFirst().branchCode());
+        assertCounts(owner, vehicle, 1, 1);
+    }
+
+    /** Báo giá theo chi nhánh hiện gắn với xe, đơn theo chi nhánh đã ghi, còn tiền và hạn giữ nguyên. */
+    @Test
+    void displayReflectsCurrentCatalogWithoutChangingBookingSnapshot() throws Exception {
+        var owner = customer(true, "B", "2025-01-01");
+        String vehicle = vehicle(5);
+        var quote = quote(owner, vehicle, "DAILY");
+        var created = bookingSuccess(create(owner, quote, UUID.randomUUID().toString()), 201);
+        String code = created.path("code").asString();
+        String originalBranch = created.path("branchCode").asString();
+        assertDisplay(created, vehicle, originalBranch);
+        assertEquals(created.path("vehicle"), quote.path("vehicle"));
+        assertEquals(created.path("branch"), quote.path("branch"));
+
+        String newBranch = success(send("POST", "/api/v1/admin/branches", Map.of(
+                "latitude", 10.77, "longitude", 106.67, "name", "New pickup branch", "address", "New pickup address"),
+                tokens.adminToken(clock), null), 201).path("code").asString();
+        long newBranchId = jdbc.queryForObject(sql.load("sql/booking/read_branch_id_for_display_test.sql"),
+                Map.of("code", newBranch), Long.class);
+        assertEquals(1, jdbc.update(sql.load("sql/booking/update_vehicle_display_for_test.sql"),
+                Map.of("code", vehicle, "model", "Updated model", "branchId", newBranchId)));
+        assertEquals(1, jdbc.update(sql.load("sql/booking/update_branch_display_for_test.sql"),
+                Map.of("code", originalBranch, "name", "Updated branch", "address", "Updated address")));
+
+        var read = bookingSuccess(send("GET", PATH + "/" + code, null, owner.token(), null), 200);
+        assertDisplay(read, vehicle, originalBranch);
+        assertEquals("Updated model", read.path("vehicle").path("model").asString());
+        assertEquals("Updated branch", read.path("branch").path("name").asString());
+        assertEquals("Updated address", read.path("branch").path("address").asString());
+        for (String field : List.of("lines", "totalAmount", "deposit", "balance", "holdExpiresAt", "depositTransfer")) {
+            assertEquals(created.path(field), read.path(field), field);
+        }
+        var item = pageSuccess(send("GET", PATH, null, owner.token(), null)).path("items").get(0);
+        assertEquals(read.path("vehicle"), item.path("vehicle"));
+        assertEquals(read.path("branch"), item.path("branch"));
+
+        var updatedQuote = success(send("GET", "/api/v1/client/quotes/" + quote.path("code").asString(),
+                null, owner.token(), null), 200);
+        assertEquals(read.path("vehicle"), updatedQuote.path("vehicle"));
+        assertEquals(newBranch, updatedQuote.path("branch").path("code").asString());
+        assertEquals("New pickup address", updatedQuote.path("branch").path("address").asString());
+        assertEquals(quote.path("totalAmount"), updatedQuote.path("totalAmount"));
+        assertEquals(quote.path("expiresAt"), updatedQuote.path("expiresAt"));
+    }
+
+    /** BR-808/R12: trả đúng các trường hiển thị, không có ID hoặc loại sở hữu. */
+    private void assertDisplay(JsonNode data, String vehicleCode, String branchCode) {
+        assertEquals(Set.of("code", "make", "model"), Set.copyOf(data.path("vehicle").propertyNames()));
+        assertEquals(vehicleCode, data.path("vehicle").path("code").asString());
+        assertEquals(Set.of("code", "name", "address"), Set.copyOf(data.path("branch").propertyNames()));
+        assertEquals(branchCode, data.path("branch").path("code").asString());
     }
 
     /** BR-240/ADR-0014: đổi nguồn chỉ áp đơn mới; GET, huỷ và replay dùng nguyên snapshot. */
@@ -282,6 +364,8 @@ class BookingApiIntegrationTest {
         assertFalse(last.path("hasMore").booleanValue());
         assertTrue(last.path("nextCursor").isNull());
         var item = first.path("items").get(0);
+        assertTrue(item.path("vehicle").isNull());
+        assertTrue(item.path("branch").isNull());
         assertEquals("CANCELLED", item.path("status").asString());
         assertEquals(at, Instant.parse(item.path("createdAt").asString()));
         assertEquals(1_100_000L, item.path("totalAmount").longValue());
@@ -637,7 +721,7 @@ class BookingApiIntegrationTest {
     private JsonNode pageSuccess(HttpResponse<String> response) {
         var page = pageEnvelope(response);
         for (var item : page.path("items")) {
-            assertEquals(Set.of("code", "vehicleCode", "branchCode", "startAt", "endAt", "status", "totalAmount",
+            assertEquals(Set.of("code", "vehicleCode", "branchCode", "vehicle", "branch", "startAt", "endAt", "status", "totalAmount",
                     "deposit", "balance", "holdExpiresAt", "createdAt"), Set.copyOf(item.propertyNames()));
             assertTrue(item.path("code").asString().matches("DT-[0-9]{4}-[A-Z0-9]{6}"));
             assertTrue(item.path("vehicleCode").asString().matches("XE-[A-Z0-9]{6}"));
@@ -812,7 +896,7 @@ class BookingApiIntegrationTest {
     /** Hợp đồng response khóa danh sách trường để ID số/cấu hình không lọt ra ngoài. */
     private JsonNode bookingSuccess(HttpResponse<String> response, int status) {
         var data = success(response, status);
-        assertEquals(Set.of("code", "quoteCode", "vehicleCode", "branchCode", "startAt", "endAt", "rentalType",
+        assertEquals(Set.of("code", "quoteCode", "vehicleCode", "branchCode", "vehicle", "branch", "startAt", "endAt", "rentalType",
                 "driveMode", "pickupMethod", "lines", "rentalAmount", "insuranceFee", "totalAmount", "depositRatio",
                 "deposit", "balance", "status", "holdExpiresAt", "createdAt", "statusChangedAt", "depositTransfer", "depositStatus", "depositDeclaredAt"), Set.copyOf(data.propertyNames()));
         assertTrue(data.path("code").asString().matches("DT-[0-9]{4}-[A-Z0-9]{6}"));

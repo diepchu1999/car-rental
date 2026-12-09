@@ -80,6 +80,8 @@ Response 201, ví dụ `Location: /api/v1/client/quotes/BG-2610-7QW3ZR`:
   "data": {
     "code": "BG-2610-7QW3ZR",
     "vehicleCode": "XE-8KQ4M2",
+    "vehicle": {"code":"XE-8KQ4M2", "make":"Toyota", "model":"Vios"},
+    "branch": {"code":"CN-3ZP5K8", "name":"Chi nhánh Trung tâm", "address":"123 Đường Mẫu"},
     "startAt": "2026-11-13T03:00:00Z",
     "endAt": "2026-11-15T03:00:00Z",
     "rentalType": "DAILY",
@@ -120,6 +122,12 @@ Ví dụ dùng bảo hiểm thử `PER_BILLING_DAY=100000`, không phải mức 
 `rentalAmount` bằng tổng `lines[].amount`; `totalAmount = rentalAmount + insuranceFee`.
 Mọi số tiền là nguyên VND. Giá và tỷ lệ tính bằng số thập phân chính xác, không dùng double/float.
 
+`vehicle {code, make, model}` và `branch {code, name, address}` là giá trị hiển thị hiện tại theo BR-808,
+áp dụng cho cả tạo và đọc báo giá. Chi nhánh lấy từ liên kết hiện tại của xe. Xe ngừng hoạt động vẫn có
+thông tin hiển thị nếu bản ghi còn tồn tại. Nếu mất bản ghi xe, `vehicle` và `branch` đều `null`, vẫn giữ
+`vehicleCode`. Nếu xe chưa gắn chi nhánh hoặc mất bản ghi chi nhánh thì chỉ `branch` là `null`. Tên, địa chỉ,
+hãng và dòng xe không nằm trong snapshot tính tiền theo ADR-0014. Response không có ID số hoặc loại sở hữu.
+
 | `type` | Ý nghĩa `hours` |
 |---|---|
 | DAY_BLOCK | 24 giờ tính tiền, kể cả mức thuê tối thiểu một ngày |
@@ -141,7 +149,8 @@ POST không dùng `Idempotency-Key`: tạo lại cùng đầu vào là **báo gi
 
 ## Đọc báo giá
 
-GET giữ nguyên hợp đồng trên, đọc header/dòng từ schema `pricing`, không tra giá xe hoặc cấu hình mới.
+GET giữ nguyên hợp đồng trên. Giá và hạn lấy từ header/dòng đã lưu trong schema `pricing`. Hai trường hiển
+thị được đọc lại từ cổng của `vehicle` và `branch` sau khi kiểm chủ báo giá.
 Báo giá của đúng chủ dù quá hạn **vẫn trả 200**. Không trả thông tin snapshot hoặc hạn cho khách khác.
 Kiểm `QUOTE_EXPIRED` khi dùng báo giá để đặt xe, không thuộc GET này.
 Mã có nội dung được giữ nguyên khi tra cứu; không cắt khoảng trắng/đổi hoa thường.
