@@ -170,6 +170,29 @@ Hãng và dòng xe nhập tự do ở giai đoạn 1 — chưa có đủ xe đ�
 Chuẩn hoá thành danh mục khi số xe tăng.
 *Nguồn: Tech Owner duyệt 04/10/2026.*
 
+### BR-019 — Ảnh xe ✅ GĐ1
+Mỗi xe công ty có **từ 4 đến 10 ảnh**. Khách phải nhìn thấy chiếc xe trước khi đặt — trên sàn không
+có xe trống ảnh.
+
+| Điểm | Quy tắc |
+|---|---|
+| Số ảnh | Tối thiểu **4**, tối đa **10**. Nên đủ bốn góc: trước, sau, bên hông, nội thất |
+| Gửi duyệt (`DRAFT` → `PENDING_APPROVAL`, BR-010) | Chưa đủ 4 ảnh thì **từ chối** |
+| Xoá ảnh | Xe đã gửi duyệt trở đi (`PENDING_APPROVAL`, `ACTIVE`, `INACTIVE`) **không xoá được xuống dưới 4 ảnh**. Xe `DRAFT` xoá tự do |
+| Ảnh đại diện | Ảnh **đứng đầu** theo thứ tự. Đổi ảnh đại diện = sắp xếp lại |
+| Ai tải, xoá, sắp xếp | Như "Tạo xe, gửi duyệt xe" ở BR-810 |
+| Đổi ảnh khi xe đã lên sàn | **Hiệu lực ngay**, không duyệt lại |
+| Audit | Mỗi lần thêm, xoá, sắp xếp đều ghi: ai, xe nào, thao tác gì, lúc nào |
+| File | Như ảnh giấy tờ (BR-120): tối đa 5 MB và 40 triệu pixel; JPEG, PNG, HEIC; server tự xác định loại file từ nội dung; tải lên qua liên kết ký có hạn 5 phút |
+| Xem | **Công khai** — khác ảnh giấy tờ. Server tạo **bản thu nhỏ** cho danh sách và kết quả tìm kiếm |
+
+Ảnh xe hiện ở kết quả tìm kiếm, báo giá và đơn theo **giá trị hiện tại**, không đóng băng vào đơn — cùng lý
+lẽ với hãng, dòng xe ở BR-808. Ảnh này **không** phải ảnh tình trạng xe lúc giao nhận: ảnh đó là bằng chứng
+bất biến của biên bản bàn giao (BR-407).
+
+Xe đối tác (GĐ2) chưa áp dụng: ai tải, có cần duyệt ảnh, và ảnh có lộ chủ xe không (BR-112) quyết riêng.
+*Nguồn: Tech Owner duyệt 09/12/2026, khi thiết kế lại `customer-web`.*
+
 ---
 
 ## 1xx — Tìm xe và đặt xe
@@ -1652,6 +1675,7 @@ Tìm tài khoản: duyệt 15/11/2026.*
 |---|---|
 | Tạo chi nhánh | `ADMIN` |
 | Tạo xe, gửi duyệt xe | `BRANCH_STAFF`, `BRANCH_MANAGER` **của chính chi nhánh đó** · `ADMIN` |
+| Tải, xoá, sắp xếp ảnh xe (BR-019) | Như tạo xe |
 | Duyệt xe lên sàn (BR-010) | `BRANCH_MANAGER` **của chính chi nhánh có xe** (BR-807) · `ADMIN` |
 | Đổi giá ngày (BR-234) | `BRANCH_MANAGER` **của chính chi nhánh có xe** · `ADMIN` |
 | Nhập giá ngay lúc tạo xe | Như đổi giá ngày. `BRANCH_STAFF` gửi kèm giá thì **từ chối (403)** — không âm thầm bỏ giá |
