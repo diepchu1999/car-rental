@@ -1,25 +1,44 @@
-# Mockup `customer-web` — AresOto
+# Bản mẫu `customer-web` — AresOto
 
-Bản thiết kế tham chiếu cho việc làm lại giao diện `customer-web` (frontend-guideline §9). Chief Architect dựng,
-Tech Owner duyệt 10/12/2026. Mở bằng double-click, không cần build hay server.
+Codex dựng bản HTML tĩnh này ở Task 12b, Phần 1. Tech Owner duyệt ngày 11/12/2026. Phần bắt buộc nằm ở
+**frontend-guideline §9**: token màu, chữ, vùng bấm, ảnh, logo, quy tắc tương phản. Bản mẫu chỉ là tham chiếu
+cho bố cục và cách trình bày, không phải bản vẽ phải khớp từng pixel. Chỗ bản mẫu khác §9 thì làm theo §9.
 
-| File | Màn |
+## Cách mở
+Double-click file `index.html`. Không cần build, không cần server, không gọi API.
+
+| File | Nội dung |
 |---|---|
-| `trang-dau.html` | Trang đầu + ô tìm xe |
-| `ket-qua.html` | Kết quả tìm xe + bản đồ chi nhánh |
-| `bao-gia.html` | Chi tiết xe + báo giá |
-| `don.html` | Đơn đang chờ chuyển cọc + danh sách đơn khác |
-| `logo.html` | Logo AresOto — các cỡ, icon ứng dụng, bản trên nền sáng |
+| `index.html` | Mục lục 40 trạng thái, chia bốn nhóm: tìm và đặt xe, quản lý chuyến đi, hồ sơ khách thuê, phiên đăng nhập |
+| `home.html` | Bắt đầu một chuyến mẫu: tìm xe → chọn xe → đăng nhập mẫu → báo giá → đặt xe → báo chuyển cọc → huỷ |
+| `mobile.html` | Khung xem rộng 375px, đổi được màn và trạng thái |
+| `brand.html` | Logo, favicon, hai màu chính, hai họ chữ |
 
-**Đây là tham chiếu, không phải bản vẽ đo từng pixel.** Phần bắt buộc nằm ở frontend-guideline §9 (token màu,
-chữ, ảnh nền, chiều sâu, logo, quy tắc tương phản). Bố cục, khoảng cách, hiệu ứng nhỏ được làm đẹp hơn.
+Trạng thái chọn qua tham số `?state=` trên địa chỉ, hoặc qua ô "Trạng thái mẫu" ở chân trang.
 
-**Số liệu trong mockup là ví dụ:** tên xe, chi nhánh, giá, phí bảo hiểm, mã đơn, đồng hồ đếm ngược. Code thật
-hiện đúng dữ liệu API trả về. Chỗ trong ngoặc vuông (`[Địa chỉ chi nhánh]`, `[Ngân hàng]`…) là dữ liệu API.
+## Đọc bản mẫu cho đúng
+- **Số liệu là ví dụ:** tên xe, chi nhánh, giá, mã đơn, tài khoản chuyển khoản `DEMO`. App thật hiện đúng dữ
+  liệu API trả về.
+- **Bản đồ là sơ đồ minh hoạ vẽ bằng SVG.** App thật dùng tile OpenStreetMap (frontend-guideline §8).
+- **Không đưa vào app:**
+  - thanh công cụ duyệt ở chân trang;
+  - ô chọn "Mẫu lý do từ chối" và nút "Dùng hai ảnh mẫu" ở màn giấy tờ;
+  - tham số `state` và `auth`.
+- **Một số chỗ cần sửa khi làm React** (§9.3, §9.4):
+  - vài chỗ chữ dưới 12px;
+  - vài vùng bấm dưới 44px;
+  - khoảng 70 mã màu viết thẳng phải gom về token (§9.1).
+- **Bản này khác bản codex bàn giao ở một chỗ:** câu về cọc ở trang đầu có thêm "Chỉ hoàn khi huỷ đơn đúng quy
+  định" (BR-202, review 11/12/2026).
 
-**Ô "Ảnh xe" là chỗ trống** — ảnh xe thật cần backend BR-019, chưa làm.
+## Ảnh trang đầu chưa kèm
+`assets/pho-viet.webp` và `assets/pho-viet-nho.webp` **chưa đưa vào repo** vì chưa có nguồn và giấy phép
+(frontend-guideline §9.7). Mở bản này thì khung ảnh ở trang đầu trống, chỉ hiện chữ thay thế.
 
-Màn **chưa** có trong mockup: danh sách đơn riêng, giấy tờ, tài khoản ngân hàng, tài khoản, các trạng thái lỗi,
-đang tải, rỗng. Làm theo cùng ngôn ngữ thiết kế.
+Bản đầy đủ có ảnh nằm ở `.ai/reports/aresoto-customer-web/`. Thư mục đó bị gitignore, chỉ có trên máy Tech Owner.
 
-Ảnh nền: `../../brand/background-car.jpg` — nguồn ở frontend-guideline §9.7. Logo: `../../brand/aresoto-logo.svg`.
+## Tài nguyên
+- **Logo:** `assets/khien-xe.svg` và `assets/favicon.svg`. Đây là bản sao; file gốc ở
+  `../../brand/aresoto-logo.svg` và `../../brand/aresoto-favicon.svg`.
+- **Font:** Barlow Semi Condensed và Work Sans, nhúng trong `assets/fonts.css`, giấy phép SIL OFL ở
+  `assets/license-*.txt`. App thật nạp font bằng gói Fontsource (§9.3), không dùng file này.

@@ -115,8 +115,10 @@ toàn bộ. Mọi quy tắc chỉ tồn tại ở frontend đều là quy tắc 
 
 Địa chỉ tile là **cấu hình**, không đóng cứng trong code — đổi nhà cung cấp chỉ sửa cấu hình.
 
-**Bản đồ tối** (§9 — giao diện chỉ có tối): lớp tile đổi màu bằng bộ lọc CSS (`invert` + `hue-rotate`) **chỉ
-trên lớp tile**, ghim và nhãn giữ nguyên màu. Đủ cho local; trước production chọn nhà cung cấp có sẵn kiểu bản đồ tối.
+**Bản đồ sáng** (§9 — giao diện chỉ có sáng, chốt 11/12/2026): tile giữ màu gốc của nhà cung cấp, không lọc màu.
+Ghim chi nhánh tự vẽ bằng `divIcon`, nút phóng to/thu nhỏ theo §9.5. Bản HTML duyệt vẽ **sơ đồ minh hoạ**
+bằng SVG, còn app thật dùng tile OSM nên trông khác. Muốn chỉnh tông tile cho hợp nền trắng ngà thì đề xuất
+trước, và chỉ lọc màu trên lớp tile — ghim và nhãn giữ nguyên màu.
 
 ⚠️ **Trước production phải quyết:**
 - **Nhà cung cấp tile.** Chính sách của OSM cấm dùng server tile công cộng cho ứng dụng có lưu lượng thật.
@@ -125,147 +127,234 @@ trên lớp tile**, ghim và nhãn giữ nguyên màu. Đủ cho local; trước
   chưa có.
 
 ## 9. Hệ thống thiết kế `customer-web`
-**Chốt 09–10/12/2026 (Tech Owner).** Mockup tham chiếu: `car-rental-docs/design/customer-web-mockup/` — HTML
-tĩnh, mở bằng double-click (trang đầu, kết quả + bản đồ, chi tiết xe + báo giá, đơn chờ chuyển cọc, logo). Chỉ áp dụng cho `customer-web`; `admin-web` giữ
-Ant Design (§1a).
+**Chốt 11/12/2026 (Tech Owner duyệt bản HTML tĩnh của Task 12b, Phần 1).** Mục này **thay toàn bộ** hướng chốt
+09–10/12/2026: nền tối, xanh dương `#2563EB`, Nunito, ảnh xe làm nền mọi trang, logo khiên 3D. Hướng cũ còn
+nguyên trong commit `285fb29` nếu cần tra lại.
 
-**Phong cách:** tươi, năng động trên nền tối — ảnh xe thật làm nền, một màu nhấn xanh dương, góc bo lớn, nhiều khoảng thở.
-Không gradient, không emoji làm icon, không thẻ viền trái.
+**Bản tham chiếu:** `car-rental-docs/design/customer-web-mockup/` — HTML tĩnh, mở `index.html` bằng double-click.
+- `index.html`: 40 trạng thái của mọi màn.
+- `mobile.html`: khung xem rộng 375px.
+- `brand.html`: logo.
 
-### 9.1 Màu — một giao diện tối, token theo vai trò
-**Chỉ có giao diện tối** (Tech Owner chốt 10/12/2026 — bỏ nút chuyển sáng/tối). Code **chỉ dùng tên token**,
-không viết mã màu trong component. Mỗi token là một biến CSS; Tailwind đọc biến qua `@theme inline`. Giữ
-token thay vì mã màu để sau này thêm giao diện sáng chỉ cần thêm một bộ giá trị.
+Mục này chỉ áp dụng cho `customer-web`; `admin-web` giữ Ant Design (§1a).
+
+**Phong cách:** sáng và chắc chắn.
+- Nền trắng ngà như giấy, một màu nhấn petrol, chữ tiêu đề dáng hẹp.
+- Giờ nhận và trả xe trình bày như **một tấm vé**.
+- Không gradient trang trí, không kính mờ, không quầng sáng, không emoji làm icon.
+
+**Không đưa vào app** những thứ bản HTML chỉ làm cho người duyệt:
+- thanh công cụ duyệt ở chân trang;
+- ô chọn "Mẫu lý do từ chối" và nút "Dùng hai ảnh mẫu" ở màn giấy tờ;
+- tham số `?state=` và `auth=` trên địa chỉ;
+- dữ liệu mẫu.
+
+### 9.1 Màu — một giao diện sáng, token theo vai trò
+**Component chỉ dùng tên token**, không viết mã màu. Mỗi token là một biến CSS; Tailwind đọc biến qua `@theme inline`.
+Ngoại lệ duy nhất là file logo SVG (§9.10).
+
+Bản HTML còn khoảng 70 mã màu viết thẳng ngoài 15 biến của nó. Khi làm React **gom hết về bảng dưới**. Màu nào
+không xếp được vào token nào thì đề xuất token mới, kèm tỷ lệ tương phản; không viết thẳng.
 
 | Token | Dùng cho | Giá trị |
 |---|---|---|
-| `bg` | Nền khung nội dung | `#0B1020` |
-| `surface` | Thẻ, panel, ô tìm xe | `#151B2E` |
-| `chip` | Nền ô nhập, chip, nhóm nút | `#1E2640` |
-| `ink` | Chữ chính | `#F3F5FB` |
-| `muted` | Chữ phụ, nhãn | `#A7AECB` |
-| `line` | Viền, đường chia | `#2A3352` |
-| `inverse` / `on-inverse` | Mục menu đang chọn, chip lọc đang chọn, đồng hồ đếm ngược | `#F3F5FB` / `#10162F` |
-| `accent` | Nút chính, ghim chi nhánh đang chọn, băng giữ chỗ | `#2563EB` (Tech Owner đổi từ cam sang xanh dương 10/12/2026) |
+| `paper` | Nền trang | `#F7F4EE` |
+| `surface` | Thẻ, panel, phiếu tìm xe, header, hộp thoại | `#FFFEFA` |
+| `soft` | Nền nhẹ: chip đang chọn, nhãn mức tăng giá, khối cọc và phần còn lại trên đơn, băng giữ chỗ, khối "Ba khoản tiền", nền icon | `#E5EFED` |
+| `ink` | Chữ chính | `#193437` |
+| `muted` | Chữ phụ, nhãn ô | `#516263` |
+| `line` | Đường chia, viền thẻ — chỉ để trang trí | `#D5DBD3` |
+| `line-strong` | Viền của thứ bấm hoặc nhập được: ô nhập, nút phụ, chip, nút bộ lọc | `#818E89` |
+| `accent` | Nút chính, vé giờ thuê, tổng tiền, liên kết, ghim đang chọn | `#075968` |
 | `on-accent` | Chữ trên nền `accent` | `#FFFFFF` |
-| `accent-soft` | Nhãn nhẹ, mức tăng giá (+20%) | `#2563EB` 22% |
-| `danger` | Chữ nút huỷ, lỗi | `#FF8A80` |
-| `ok-bg` / `ok-ink` | Trạng thái tốt (đã xác nhận, đã duyệt) | `#123D2B` / `#7EE2B0` |
-| `warn-bg` / `warn-ink` | Trạng thái chờ (chờ chuyển cọc) | `#3D2E0F` / `#FFD08A` |
-| `focus` | Vòng focus bàn phím | `#F3F5FB` |
-| `glass` | Nền header kính mờ (§9.8) | `#151B2E` 72% |
-| `scrim` | Lớp phủ tối trên ảnh nền (§9.7) | `#050812` 62% |
-| `shadow-sm` · `shadow-md` · `shadow-lg` · `glow` | Bóng đổ ba bậc và quầng xanh cho nút chính | §9.8 |
+| `on-accent-muted` | Nhãn phụ trên vé giờ thuê ("Nhận xe", ngày) | `#D1E7E4` |
+| `ok-bg` / `ok-ink` | Đã xác nhận, đã xác minh, miễn thế chấp | `#E2EFE4` / `#23513D` |
+| `warn-bg` / `warn-ink` | Chờ trả cọc, chờ xác minh | `#F9EBCE` / `#67450B` |
+| `neutral-bg` / `neutral-ink` | Đã huỷ, trạng thái lạ | `#E8EBE7` / `#4B5958` |
+| `danger` / `danger-bg` | Chữ nút huỷ và lỗi / nền thông báo lỗi, nhãn bị từ chối | `#923B27` / `#F9E5DF` |
+| `placeholder-bg` / `placeholder-ink` | Khối giữ chỗ khi xe chưa có ảnh (§9.6) | `#E9EEE9` / `#4C6561` |
+| `focus` | Vòng focus bàn phím: nét 3px, cách 3px | `#075968` |
+| `selection` | Nền chữ đang bôi đen | `#C4E2DF` |
+| `backdrop` | Lớp phủ sau hộp thoại và menu điện thoại | `#142B2D` 50% |
+| `shadow-small` · `shadow-ticket` | Hai bậc bóng | §9.8 |
 
-Chữ trắng trên `accent` đạt 5,2:1. **Không dùng sắc xanh sáng hơn cho nền nút** — `#3B82F6` với chữ trắng chỉ 3,7:1, không đạt.
-Chữ đạt tối thiểu 4,5:1 trên nền của nó; thêm token mới thì kiểm lại tỷ lệ.
+**Tương phản chữ** — tối thiểu 4,5:1. Tính theo WCAG ngày 11/12/2026:
 
-### 9.2 Vì sao chỉ tối
-Ảnh nền (§9.7) là ảnh thật, tông tối; khung và thẻ tối liền mạch với ảnh. Một giao diện thì ít trạng thái
-phải giữ đúng màu hơn — mockup hai giao diện đã lộ lỗi khung trong suốt ở bản tối. Không có nút chuyển,
-không lưu tuỳ chọn, `<html>` đặt sẵn `color-scheme: dark` để thanh cuộn và ô nhập của trình duyệt cũng tối.
+| Cặp | Tỷ lệ | Cặp | Tỷ lệ |
+|---|---|---|---|
+| `ink` / `paper` | 12,05 | `on-accent` / `accent` | 7,96 |
+| `ink` / `surface` | 13,11 | `on-accent-muted` / `accent` | 6,16 |
+| `muted` / `paper` | 5,84 | `accent` / `surface` | 7,89 |
+| `muted` / `surface` | 6,35 | `accent` / `soft` | 6,79 |
+| `muted` / `soft` | 5,46 | `danger` / `surface` | 7,23 |
+| `ok-ink` / `ok-bg` | 7,64 | `danger` / `danger-bg` | 6,01 |
+| `warn-ink` / `warn-bg` | 7,32 | `neutral-ink` / `neutral-bg` | 6,09 |
+| `placeholder-ink` / `placeholder-bg` | 5,35 | | |
+
+**Viền của thứ bấm hoặc nhập được** — tối thiểu 3:1 (WCAG 1.4.11):
+- `line-strong` đạt 3,38 trên `surface` và 3,10 trên `paper`.
+- `line` chỉ đạt 1,40:1, nên **không được làm viền duy nhất** của ô nhập, nút hay chip.
+- Không đặt ô nhập hay chip trên nền `soft`: viền ở đó chỉ còn 2,90:1.
+
+**Nền nút chính:**
+- Không dùng sắc petrol sáng hơn `#0E7C8F`. Chữ trắng trên `#0E7C8F` đạt 4,89:1, vừa đủ; trên `#0E8FA6` chỉ 3,82:1, không đạt.
+- Thêm token thì kiểm lại tỷ lệ.
+
+### 9.2 Vì sao một giao diện sáng
+- Tech Owner chọn khi duyệt bản HTML ngày 11/12/2026.
+- Lý do chọn nền tối trước đây là để liền mạch với ảnh nền tối phủ mọi trang. Ảnh giờ chỉ còn ở trang đầu (§9.7),
+  nên lý do đó không còn.
+- Vẫn **chỉ một giao diện**: không nút chuyển, không lưu tuỳ chọn. `<html>` đặt `color-scheme: light`.
+- Vẫn giữ token, để sau này thêm một bộ giá trị khác thì không phải sửa component.
 
 ### 9.3 Chữ
-Phông **Nunito** (biến thể variable, đủ dấu tiếng Việt) cho toàn bộ giao diện — nét bo tròn, thân thiện.
-Tự host qua gói `@fontsource-variable/nunito`, chỉ nạp subset `latin` + `vietnamese`; không gọi Google Fonts
-lúc chạy. Thay `@fontsource-variable/inter` hiện tại.
+Hai họ chữ, cả hai đủ dấu tiếng Việt:
 
-| Cấp | Cỡ / đậm | Dùng cho |
+| Họ chữ | Dùng cho | Nạp |
 |---|---|---|
-| Display | 56 / 800 (điện thoại 36) | Tiêu đề trang đầu |
-| H1 | 40 / 800 (điện thoại 28) | Tên xe, tiêu đề màn |
-| H2 | 20–32 / 800 | Tiêu đề khối |
-| Body | 15–16 / 400–600, cao dòng 1,6 | Nội dung |
-| Small | 13–14 / 600–700 | Nhãn, chip, ghi chú |
+| **Barlow Semi Condensed**, đậm 600 và 700 | Tiêu đề, giờ trên vé, số tiền lớn (tổng, giá ở kết quả), đồng hồ giữ chỗ, chữ AresOto | `@fontsource/barlow-semi-condensed`, chỉ hai độ đậm này |
+| **Work Sans**, variable | Nội dung, nhãn, biểu mẫu, nút | `@fontsource-variable/work-sans` |
 
-Không chữ nào dưới 12px. **Số tiền và đồng hồ** dùng `font-variant-numeric: tabular-nums` để cột số
-thẳng hàng và đồng hồ không nhảy chữ.
+- Chỉ nạp subset `latin` + `vietnamese`. Tự host, không gọi Google Fonts lúc chạy.
+- Gỡ `@fontsource-variable/inter`.
+- Font dự phòng: `"Arial Narrow", sans-serif` cho tiêu đề; `system-ui, sans-serif` cho nội dung.
+
+| Cấp | Họ chữ / cỡ / đậm | Dùng cho |
+|---|---|---|
+| Display | Barlow, 42–75px (`clamp(2.65rem, 5.3vw, 4.7rem)`), 600–700, cao dòng 1,0–1,07 | Tiêu đề phiếu tìm xe, tiêu đề màn |
+| H2 | Barlow, 28–42px, 600 | Tiêu đề khối |
+| H3 | Barlow, 22–29px, 600 | Tên xe trong thẻ, tiêu đề nhỏ |
+| Giờ trên vé | Barlow, 32–56px, 600 | Giờ nhận và trả xe |
+| Tổng tiền | Barlow, 34–50px, 600, màu `accent` | Dòng tổng trên báo giá và đơn |
+| Body | Work Sans, 15–16px, 450, cao dòng 1,55 | Nội dung |
+| Small | Work Sans, 12–14px, 550–650 | Nhãn ô, chip, ghi chú |
+
+- Tiêu đề: `letter-spacing` từ −0,018 đến −0,035em, `text-wrap: balance`.
+- **Không chữ nào dưới 12px.** Bản HTML còn vài chỗ 10,5–11,5px, làm React thì nâng lên:
+  - chú thích bản đồ;
+  - chữ "Chưa có ảnh";
+  - ghi chú giá ở khổ hẹp.
+- **Số tiền, giờ, đồng hồ, mã đơn** dùng `font-variant-numeric: tabular-nums` để cột số thẳng hàng và đồng hồ
+  không nhảy chữ.
 
 ### 9.4 Hình khối và khoảng cách
-- Bước khoảng cách 4px. Đệm thẻ 20–28px; khoảng giữa các khối 20–28px.
-- Bo góc: chip, nhãn, tab = tròn hẳn (`999px`) · ô nhập, nút = 14–18px · thẻ = 24px · panel lớn = 28–32px.
-- Chiều rộng nội dung tối đa 1200–1320px, đệm hai bên 24px (điện thoại 16px).
-- **Vùng bấm tối thiểu 44×44px**, kể cả nút icon.
+- **Bo góc:**
+  - nút, ô nhập: 8px;
+  - nhãn trạng thái: 6px;
+  - thẻ, panel: 11–16px;
+  - chip: tròn hẳn.
+- **Góc lệch** là dấu nhận diện, chỉ dùng ở hai chỗ: ảnh trang đầu `20px 5px 20px 5px`, khối "Ba khoản tiền"
+  `5px 18px 5px 18px`.
+- Phiếu tìm xe và bảng giá có **viền trên 4–5px màu `accent`**.
+- **Chiều rộng:** nội dung tối đa 1280px, lề mỗi bên 16–64px, điện thoại 16px. Màn báo giá và đơn tối đa 1120px.
+- **Vùng bấm tối thiểu 44×44px**, kể cả nút icon. Những chỗ bản HTML còn thấp hơn, làm React phải nâng lên:
+
+  | Chỗ | Bản HTML |
+  |---|---|
+  | Tab gói thuê, chip, ô ngày trong lịch | 37px |
+  | Liên kết ngày | 32px |
+  | Ô giờ | 38px |
+  | Nút phóng bản đồ | 35px |
 
 ### 9.5 Thành phần
 | Thành phần | Quy ước |
 |---|---|
-| Nút chính | Nền `accent`, chữ `on-accent`, đậm 800. **Mỗi màn chỉ một nút chính** (Tìm xe, Xem báo giá, Đặt xe, Tôi đã chuyển cọc) |
-| Nút phụ | Nền `surface`, viền `line` |
+| Nút chính | Nền `accent`, chữ `on-accent`, đậm 600, có `shadow-small`. **Mỗi màn chỉ một nút chính**: Tìm xe, Đặt xe, Tôi đã chuyển khoản… |
+| Nút phụ | Nền `surface`, viền `line-strong`, chữ `ink`. Rê chuột: viền và chữ chuyển `accent` |
 | Nút huỷ | Nút phụ, chữ `danger` |
-| Chip lọc | Viền `line`, tròn hẳn; đang chọn = nền `inverse` kèm nút bỏ chọn |
-| Nhãn trạng thái đơn | `PENDING_PAYMENT` "Chờ chuyển cọc" = `warn` · `CONFIRMED` "Đã xác nhận" = `ok` · `CANCELLED` "Đã huỷ" = `chip` + `muted` · giá trị lạ = trung tính (§3) |
-| Bảng giá | Mỗi dòng một khoản (§5), số căn phải; đường chia trước tổng phụ và trước tổng; tổng to nhất |
-| Đồng hồ giữ chỗ | Băng nền `accent` trên đầu màn đơn, số đếm trong ô `inverse`, `role="timer"` |
-| Ghim bản đồ | Nhãn tròn hẳn "Tên chi nhánh · N xe"; chi nhánh đang chọn nền `accent`, còn lại `inverse` |
-| Icon | Dạng nét, dày 2px, kế thừa màu chữ; trang trí thì `aria-hidden` |
+| Chip lọc | Tròn hẳn, viền `line-strong`, có `aria-pressed`. Đang chọn: nền `soft`, viền và chữ `accent` |
+| Nhãn trạng thái đơn | Chấm tròn cùng màu chữ đứng trước nhãn. `PENDING_PAYMENT` "Chờ trả cọc" = `warn` · `CONFIRMED` "Đã xác nhận" = `ok` · `CANCELLED` "Đã huỷ" = `neutral` · giá trị lạ "Chưa rõ trạng thái" = `neutral` (§3) |
+| Phiếu tìm xe (trang đầu) | Thẻ `surface` chồng lên mép ảnh, viền trên `accent`, bóng `shadow-ticket`. Tab "Theo ngày / Theo giờ"; điểm tìm xe kèm hai nút "Dùng vị trí hiện tại" và "Chọn trên bản đồ" (§8). Hai ô giờ nhận và trả xe ngăn bằng nét đứt, hai bên có khấc tròn như cuống vé |
+| Vé giờ thuê (báo giá, đơn, danh sách đơn) | Băng nền `accent`, hai ô "Nhận xe" và "Trả xe". Giờ chữ Barlow lớn, ngày nhỏ bên dưới màu `on-accent-muted`. Nét đứt trắng ngăn hai ô, khấc tròn ở giữa mép trên và mép dưới. Ghi rõ "giờ Việt Nam". Có khấc nên bóng dùng `filter: drop-shadow`, không dùng `box-shadow` |
+| Bảng giá | Mỗi dòng một khoản (§5), số căn phải; dòng tiền thuê ghi ngày và loại ngày. **Mức tăng giá lấy từ `lines[].uplift`** của response, hiện nhãn `+20%` nền `soft` chữ `accent` — frontend không tự tính. Đường chia trước tổng phụ; nét đứt trước tổng. Tổng chữ Barlow lớn màu `accent`. Báo giá ghi "Số tiền cọc hiện sau khi tạo đơn."; trên đơn thêm khối `soft` gồm hai dòng "Cọc" và "Phần còn lại" |
+| Đồng hồ giữ chỗ | Băng `soft` trên đầu màn đơn: icon đồng hồ, tiêu đề "Thời gian giữ chỗ còn lại", dòng "Hạn giữ chỗ lúc … (giờ Việt Nam)". Số đếm chữ Barlow màu `accent`, `role="timer"` |
+| Thông tin chuyển khoản cọc | Mỗi dòng một trường; trường cần sao chép có nút icon 44px; kết quả sao chép báo bằng `role="status"` |
+| Thẻ xe ở kết quả | Trái: ảnh 4:3 hoặc khối chưa có ảnh (§9.6). Giữa: tên xe; số chỗ · hộp số · nhiên liệu; nhãn "Miễn thế chấp" nền `ok-bg`; chi nhánh, địa chỉ, khoảng cách. Phải, ngăn bằng nét đứt: tổng tiền thuê, dòng "Tiền thuê cả kỳ · chưa gồm bảo hiểm" (BR-126), liên kết "Xem giá" |
+| Ghim bản đồ | Nhãn bo 7px có đuôi nhọn, **chỉ ghi tên chi nhánh**. Đang chọn: nền `accent`, chữ `on-accent`; còn lại: nền `surface`, chữ `accent`, viền `line-strong` |
+| Hộp thoại | Nền `surface`, bo 14px, `shadow-ticket`, phủ `backdrop`. Nút an toàn ("Giữ đơn") nhận focus đầu tiên |
+| Icon | Dạng nét: khung 24, nét 2px, đầu và góc tròn, kế thừa màu chữ. Icon trang trí thì `aria-hidden` |
 
 ### 9.6 Ảnh xe (BR-019)
-- Tỷ lệ **4:3** ở danh sách, kết quả, đơn; **16:9** cho ảnh lớn ở màn chi tiết xe. `object-fit: cover`.
+- **Tỷ lệ:**
+  - 4:3 ở danh sách, kết quả, đơn;
+  - 16:9 cho ảnh lớn ở màn chi tiết xe;
+  - `object-fit: cover`.
 - Danh sách và kết quả dùng **bản thu nhỏ**; màn chi tiết dùng ảnh gốc.
 - Ảnh đại diện là ảnh **đứng đầu** theo thứ tự backend trả — frontend không tự chọn.
-- Xe chưa có ảnh (dữ liệu cũ, lỗi tải): khối nền `chip` cùng tỷ lệ, không vỡ bố cục.
+- **Xe chưa có ảnh** (dữ liệu cũ, lỗi tải): khối `placeholder-bg` cùng tỷ lệ, hình xe vẽ nét màu `placeholder-ink`,
+  chữ "Chưa có ảnh". Không làm vỡ bố cục.
 - `alt` = hãng + dòng xe, ví dụ "Toyota Vios".
 
-### 9.7 Ảnh nền website — chốt 10/12/2026
-- **Mọi màn** có ảnh xe hơi thật làm nền, **cố định khi cuộn** (`background-attachment: fixed`), phủ `scrim`.
-- Nội dung báo giá, đơn, giấy tờ, kết quả tìm kiếm nằm trong **một khung trơn** (`bg`, bo 32px, `shadow-lg`)
-  đặt trên ảnh, cách mép 16px — số và chữ không bao giờ nằm trực tiếp trên ảnh.
-- **Không chữ nào nằm trực tiếp trên ảnh**, kể cả phần đầu trang chủ: tiêu đề đặt trong một **khung kính tối**
-  (nền `#0B1020` 62%, `backdrop-filter: blur(16px)`), chữ trắng. Lý do: ảnh có vùng trời sáng, chữ trắng
-  đè thẳng lên thì không đọc được (Tech Owner phát hiện khi xem mockup 10/12/2026).
-- Canh ảnh `center 78%` để phần đường và xe hiện ra, bớt vùng trời.
-- Ảnh hiện tại: xe hatchback đỏ trên đường, chụp từ trên cao — Unsplash, tác giả Maksim Tarasov
-  (`unsplash.com/photos/bFTVxTo266E`), giấy phép Unsplash: dùng thương mại miễn phí, không bắt buộc ghi tên.
-  File gốc: `car-rental-docs/brand/background-car.jpg`. Bản dùng trong app đặt ở `customer-web/src/assets/`
-  cùng ghi chú nguồn; đổi ảnh chỉ thay file.
-- Xuất **WebP/AVIF**, rộng 1920px cho máy tính và bản cắt dọc khoảng 900px cho điện thoại, mỗi bản ≤ 250 KB.
-  Ảnh là trang trí: đặt bằng CSS, không phải `<img>`, nên trình đọc màn hình bỏ qua.
-- Trên điện thoại `background-attachment: fixed` bị nhiều trình duyệt bỏ qua hoặc giật — dùng một lớp
-  `position: fixed` riêng chứa ảnh thay vì `attachment: fixed`.
+### 9.7 Ảnh trang đầu — chốt 11/12/2026
+- **Chỉ trang đầu có ảnh**: một chiếc ô tô trên phố Việt Nam. Mọi màn khác dùng nền `paper`, không ảnh.
+- **Bố cục:**
+  - Máy tính: ảnh nằm bên phải, phiếu tìm xe chồng lên mép trái ảnh.
+  - Điện thoại: ảnh lên trên, phiếu chồng lên mép dưới ảnh.
+  - Bo theo góc lệch (§9.4).
+- **Không chữ nào nằm trên ảnh** — phiếu tìm xe là thẻ nền đặc.
+- **Ảnh là nội dung, không phải trang trí:**
+  - Dùng `<img>`, `alt` là "Ô tô trên một con phố Việt Nam".
+  - Có `fetchpriority="high"`.
+  - `srcset` hai bản WebP: 1500px cho máy tính, 800px cho điện thoại.
+  - **Mỗi bản ≤ 250 KB.** Bản HTML: 223 KB và 84 KB.
+- **File:**
+  - Bản gốc ở `car-rental-docs/brand/`.
+  - Bản dùng trong app ở `customer-web/src/assets/`, có ghi chú nguồn đặt cạnh.
+  - Đổi ảnh thì chỉ thay file.
 
-### 9.8 Chiều sâu và chuyển động — chốt 10/12/2026
-Hướng: bóng đổ mềm nhiều lớp, kính mờ, chuyển động ngắn và êm — **lấy cảm hứng** cách các trang sản phẩm
-lớn tạo chiều sâu, không sao chép thiết kế của hãng nào.
+⚠️ **Nguồn ảnh chưa được ghi** (review bản HTML 11/12/2026). Phải có tác giả hoặc công cụ tạo ảnh, đường dẫn gốc
+và giấy phép dùng thương mại **trước khi ảnh vào repo**. Thiếu nguồn thì không commit.
+
+### 9.8 Chiều sâu và chuyển động
+Chiều sâu chỉ đến từ **hai bậc bóng màu petrol đậm**, không dùng đen thuần. Hướng này không có kính mờ, quầng sáng,
+hay đường sáng mép trên.
 
 | Bậc | Dùng cho | Giá trị |
 |---|---|---|
-| `shadow-sm` | Dòng danh sách, thẻ nhỏ trong khung | `0 1px 2px` đen 40% |
-| `shadow-md` | Thẻ xe, thẻ bước, khối trong màn đơn, bản đồ | `0 8px 20px` đen 45% |
-| `shadow-lg` | Khung nội dung trên ảnh nền, ô tìm xe, panel báo giá, thẻ đang nổi khi rê chuột | `0 24px 60px` đen 60% |
-| `glow` | Nút chính, băng giữ chỗ | `0 10px 28px` xanh `accent` 55% |
+| `shadow-small` | Thẻ, panel, thẻ xe, bản đồ, nút chính | `0 1px 2px rgb(23 52 52 / 9%), 0 4px 12px -6px rgb(23 52 52 / 12%)` |
+| `shadow-ticket` | Phiếu tìm xe, bảng giá, hộp thoại, menu điện thoại, khung bộ lọc | `1px 3px 3px rgb(23 52 52 / 15%), 5px 15px 30px -4px rgb(23 52 52 / 19%)` |
 
-Cả bốn bậc kèm `inset 0 1px 0` trắng 5–7% — đường sáng mảnh ở mép trên, làm thẻ trông có khối trên nền tối.
+Header nền `surface`, có đường viền dưới `line`.
 
-| Hiệu ứng | Quy ước |
+| Chuyển động | Quy ước |
 |---|---|
-| Header kính mờ | Nền `glass` + `backdrop-filter: blur(20px) saturate(180%)` |
-| Thẻ nổi khi rê chuột | Nâng 4px, chuyển `shadow-md` → `shadow-lg`, 350ms, `cubic-bezier(.2,.8,.2,1)` |
-| Nút chính | Rê: sáng hơn 6%, nâng 1px · bấm: thu nhỏ còn 97% |
-| Xuất hiện khi tải trang | Mờ dần và trượt lên 24px, 800ms; các phần tử liền nhau trễ 80ms |
+| Nút chính | Rê chuột: **giữ màu**, nâng 1px, bóng đậm hơn một chút. Bấm: hạ 1px. 150ms |
+| Phóng to, thu nhỏ bản đồ | `transform: scale`, 220ms |
+| Đang tải | Khối xương (skeleton) cùng hình dạng nội dung |
+| Xuất hiện khi tải trang | **Không có** |
 
-- **Tôn trọng `prefers-reduced-motion`:** tắt hết chuyển động và nâng thẻ, chỉ giữ bóng tĩnh.
-- Chỉ animate `transform` và `opacity` — không animate kích thước hay bóng liên tục, tránh giật trên điện thoại yếu.
-- Không hiệu ứng nào chặn thao tác: nội dung bấm được ngay, kể cả khi đang chạy hiệu ứng xuất hiện.
+- **Tôn trọng `prefers-reduced-motion`:** tắt mọi chuyển động và hiệu ứng nâng, chỉ giữ bóng tĩnh.
+- Chỉ animate `transform` và `opacity`.
+- Không hiệu ứng nào chặn thao tác hay ẩn nội dung.
 
 ### 9.9 Cách viết
-- Tiền: `1.990.000đ` — dấu chấm ngăn nghìn, `đ` liền số. Ngày giờ: `T6 18/12 · 08:00`, giờ Việt Nam.
+- **Tiền:** `1.990.000đ` — dấu chấm ngăn nghìn, `đ` viết liền số.
+- **Ngày giờ:** `T6 18/12 · 08:00`, theo giờ Việt Nam.
 - Gọi khách là "bạn". Câu ngắn, nói việc khách cần làm tiếp.
 - Dùng đúng ba từ **cọc · phần còn lại · thế chấp** (glossary), không dùng từ đồng nghĩa.
+- **Câu chữ nghiệp vụ lấy từ code và BR** — bảng lỗi ở `web-shared`, câu hướng dẫn BR-130 — không đặt câu mới.
 
-### 9.10 Tên thương hiệu và logo — chốt 10/12/2026
+### 9.10 Tên thương hiệu và logo — chốt 11/12/2026
 **Tên thương hiệu: AresOto** (Tech Owner chốt 10/12/2026). Viết đúng hoa thường `AresOto`, liền, không dấu cách.
 
-**Logo: khiên bao bọc một chiếc xe**, kiểu mạnh mẽ, khối 3D — khiên nói "an toàn, được bảo vệ", chiếc xe nói "thuê xe".
-- **File gốc:** `car-rental-docs/brand/aresoto-logo.svg` (vector) và `aresoto-logo-1024.png` (ảnh 1024px để xem
-  nhanh, gửi người khác). Sửa logo thì sửa file SVG rồi xuất lại PNG.
-- Khối 3D dựng bằng: 10 lớp đùn phía sau tạo độ dày; viền khiên ánh kim từ trắng xanh sang xanh đậm; một đường
-  vát sáng–tối; mặt khiên đổ sâu với bóng trong ở mép trên và vệt bóng loáng; xe trắng bạc có phản chiếu trên kính,
-  đèn pha phát sáng, vệt tốc độ phía sau; bóng đổ dưới chân khiên.
-- Trong code: chép SVG vào `customer-web/src/assets/logo.svg`, dùng chung header, favicon, icon. Logo có
-  `aria-label="AresOto"` khi đứng một mình; cạnh chữ AresOto thì `aria-hidden`. Mỗi lần nhúng inline phải đổi
-  `id` của gradient cho khỏi trùng.
-- **Dưới 24px** (favicon) chi tiết không còn đọc được — cần một bản giản lược: khiên một màu, xe trắng, không đùn.
+**Logo: khiên petrol phẳng, trong khiên là hình xe màu trắng ngà khoét rỗng.** Logo chỉ có hai màu, không gradient,
+không khối 3D. Khiên nói "an toàn, được bảo vệ", chiếc xe nói "thuê xe".
 
-⚠️ Logo là bản phác của Chief Architect. Trước production nên để người thiết kế chuyên nghiệp vẽ lại, và **kiểm
-tra trùng nhãn hiệu** cho cả tên AresOto lẫn hình logo.
+| Bản | Kích thước | Dùng cho |
+|---|---|---|
+| Logo đầy đủ | Khung 42×48 | Header, cạnh chữ "AresOto"; trang nhận diện |
+| Bản giản lược | Khung 24×24, xe ít chi tiết | Favicon, chỗ dưới 24px |
+
+**File:**
+- File gốc: `car-rental-docs/brand/aresoto-logo.svg` và `aresoto-favicon.svg`.
+- Trong code: `customer-web/src/assets/logo.svg` và `favicon.svg`.
+- SVG là chỗ **duy nhất được viết mã màu** (§9.1).
+- Logo không có gradient, nên nhúng nhiều lần cũng không lo trùng `id`.
+
+**Cách đặt:**
+- Header: logo có `alt=""`, đứng cạnh chữ "AresOto" (Barlow 700, `letter-spacing` −0,045em, màu `ink`).
+- Cả cụm là một liên kết, `aria-label="AresOto · Trang tìm xe"`.
+- `<title>` các trang có dạng "… | AresOto"; `theme-color` là `#075968`.
+
+⚠️ Logo là bản phác. Trước production nên để người thiết kế chuyên nghiệp vẽ lại, và **kiểm tra trùng nhãn hiệu**
+cho cả tên AresOto lẫn hình logo.

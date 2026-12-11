@@ -42,8 +42,8 @@ car-rental/
 ├── .agents/skills/                       # skill của Codex, chỉ trỏ tới .ai/prompts/
 ├── car-rental-docs/                      # tài liệu
 │   ├── vi/                               # nghiệp vụ, kiến trúc, ADR
-│   ├── brand/                            # logo, ảnh nền — file gốc (frontend-guideline §9.7, §9.10)
-│   └── design/                           # mockup HTML tĩnh, mở bằng double-click
+│   ├── brand/                            # logo, ảnh trang đầu — file gốc (frontend-guideline §9.7, §9.10)
+│   └── design/                           # bản mẫu HTML tĩnh, mở bằng double-click
 ├── postman/                              # collection Postman mỗi task + environment local
 ├── infra/                                # hạ tầng local, KHÔNG lẫn vào code
 │   ├── docker-compose.yml
