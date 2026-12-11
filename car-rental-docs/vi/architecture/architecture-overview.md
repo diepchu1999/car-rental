@@ -152,4 +152,4 @@ Chỉ chạy **local**, chưa build production. Điều này **không** cho phé
 idempotency hay kỷ luật migration — đó là những thứ gần như không sửa được sau khi có dữ liệu thật.
 
 Nó có nghĩa: cổng thanh toán, SMS, push, telematics dùng adapter mock hoặc thủ công;
-docker-compose thay cho hạ tầng thật; chưa có CI/CD triển khai.
+docker-compose thay cho hạ tầng thật; chưa có CI/CD triển khai — cách tổ chức khi làm đã chốt ở ADR-0016.

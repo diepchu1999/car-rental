@@ -13,7 +13,7 @@ tài liệu · Principal Engineer (codex) hiện thực theo tài liệu đã ch
 | Hạng mục | Trạng thái |
 |---|---|
 | Nghiệp vụ giai đoạn 1 | ✅ **171 quy tắc BR đã chốt** |
-| Kiến trúc | ✅ 15 ADR ACCEPTED, 10 guideline, 12 rule khoá bằng test |
+| Kiến trúc | ✅ 16 ADR ACCEPTED, 10 guideline, 12 rule khoá bằng test |
 | Code | 🟡 Đang làm — `shared`, `branch`, `vehicle`, `availability`, `search`, `pricing`, `identity` (đăng nhập, vai, chi nhánh, giấy tờ, cổng kiểm điều kiện thuê), `rental`, `booking` (tạo đơn, giữ chỗ, hết hạn, khách huỷ đơn chờ), `payment` (tài khoản ngân hàng, sổ tiền, xác nhận cọc, hoàn tiền), `audit` xong — **backend lát cắt 1 xong**. **Nền frontend xong** (Task 11): OpenAPI chỉ bật ở profile `local`, đặc tả commit tại `car-rental-api/openapi/openapi.json`; pnpm workspace `web-shared` + `customer-web` (5173) + `admin-web` (5174); khôi phục phiên khi tải lại trang theo đúng client (frontend-guideline §6). **`customer-web` xong luồng đặt xe** (Task 12): tìm xe trên bản đồ, báo giá, đặt xe, chi tiết và danh sách đơn, chuyển cọc, huỷ đơn chờ, giấy tờ, tài khoản ngân hàng. `admin-web` mới có màn hình tài khoản — hàng chờ giấy tờ và hàng chờ cọc ở Task 13. Test xanh: 4.915 ở `car-rental-api`, 185 ở `car-rental-keycloak`, 70 ở frontend |
 | Môi trường | Local, chưa build production |
 
