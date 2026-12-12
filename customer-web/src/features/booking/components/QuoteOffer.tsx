@@ -125,21 +125,21 @@ export function QuoteOffer({
           !pending.isFetching &&
           !pending.isError && (
             <Link
-              className="customer-button customer-button-primary"
+              className="ui-button ui-button-primary"
               to={`/don-cua-toi/${encodeURIComponent(pending.data)}`}
             >
               Mở đơn đang chờ trả cọc
             </Link>
           )}
         {needsDocuments && (
-          <Link className="customer-button" to="/giay-to">
+          <Link className="ui-button" to="/giay-to">
             Về Giấy tờ
           </Link>
         )}
         {needsNewQuote && replacement && (
           <button
             type="button"
-            className="customer-button customer-button-primary"
+            className="ui-button ui-button-primary"
             disabled={renewal.working}
             onClick={renew}
           >
@@ -149,7 +149,7 @@ export function QuoteOffer({
         {!needsNewQuote && !bookingBlocked && (
           <button
             type="button"
-            className="customer-button customer-button-primary"
+            className="ui-button ui-button-primary"
             disabled={booking.working}
             onClick={book}
           >
@@ -160,7 +160,7 @@ export function QuoteOffer({
                 : "Đặt xe"}
           </button>
         )}
-        <Link className="customer-button" to={searchPath}>
+        <Link className="ui-button" to={searchPath}>
           {failure === "VEHICLE_NOT_AVAILABLE"
             ? "Tìm xe khác cùng khung giờ"
             : "Về trang tìm xe"}

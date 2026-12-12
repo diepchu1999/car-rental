@@ -15,7 +15,7 @@ export function PrivateApiError({
   return (
     <ErrorPanel error={error}>
       {action && (
-        <button type="button" className="customer-button mt-3" onClick={action}>
+        <button type="button" className="ui-button mt-3" onClick={action}>
           {signIn ? "Đăng nhập lại" : "Thử lại"}
         </button>
       )}

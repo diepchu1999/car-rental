@@ -61,7 +61,7 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
 
   return (
     <div className="grid gap-6">
-      <h1 className="customer-title">Tìm xe</h1>
+      <h1 className="ui-title">Tìm xe</h1>
       <SearchForm
         key={key}
         initial={params}
@@ -83,7 +83,7 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
           {results.hasNextPage && (
             <button
               type="button"
-              className="customer-button justify-self-center"
+              className="ui-button justify-self-center"
               disabled={results.isFetching}
               onClick={() => void results.fetchNextPage()}
             >

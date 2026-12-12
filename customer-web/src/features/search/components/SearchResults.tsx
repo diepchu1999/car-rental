@@ -23,7 +23,7 @@ export function SearchResults({
 }) {
   if (vehicles.length === 0) {
     return (
-      <p className="customer-card">
+      <p className="ui-card">
         Chưa tìm thấy xe phù hợp. Bạn có thể đổi vị trí, thời gian hoặc bộ lọc.
       </p>
     );
@@ -51,7 +51,7 @@ export function SearchResults({
         return (
           <li
             key={vehicle.code ?? index}
-            className="customer-card flex min-w-0 flex-col gap-4 sm:p-6"
+            className="ui-card flex min-w-0 flex-col gap-4 sm:p-6"
           >
             <div>
               <h3 className="text-xl font-bold wrap-anywhere">{name}</h3>
@@ -62,7 +62,7 @@ export function SearchResults({
                 {transmission && <span>{transmission}</span>}
                 {fuel && <span>{fuel}</span>}
                 {vehicle.collateralFree === true && (
-                  <span className="rounded bg-soft px-2 font-semibold text-accent-strong">
+                  <span className="rounded bg-soft px-2 font-semibold text-accent">
                     Miễn thế chấp
                   </span>
                 )}
@@ -93,7 +93,7 @@ export function SearchResults({
               {vehicle.code && (
                 <Link
                   to={`/bao-gia?${params}`}
-                  className="customer-button customer-button-primary"
+                  className="ui-button ui-button-primary"
                   aria-label={`Xem giá ${name}`}
                 >
                   Xem giá

@@ -146,7 +146,7 @@ export function SearchMap({
           ))}
         </MapContainer>
         {tileUrl && attribution && (
-          <div className="absolute right-0 bottom-0 z-500 bg-white/95 px-2 py-1 text-xs text-ink">
+          <div className="absolute right-0 bottom-0 z-500 bg-surface px-2 py-1 text-xs text-ink">
             {attributionUrl ? (
               <a
                 href={attributionUrl}
@@ -168,11 +168,7 @@ export function SearchMap({
             ? `Đã ghim ${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`
             : "Chạm vào bản đồ để đặt ghim."}
         </span>
-        <button
-          type="button"
-          className="customer-button"
-          onClick={selectMapCenter}
-        >
+        <button type="button" className="ui-button" onClick={selectMapCenter}>
           Ghim tâm bản đồ
         </button>
       </div>

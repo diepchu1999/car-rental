@@ -99,8 +99,8 @@ export function QuotePage({ api, onSignIn }: PageProps) {
   const selection = code ? null : readQuoteSelection(search);
 
   return (
-    <section className="customer-card mx-auto max-w-2xl space-y-5">
-      <h1 className="customer-title">Báo giá</h1>
+    <section className="ui-card mx-auto max-w-2xl space-y-5">
+      <h1 className="ui-title">Báo giá</h1>
       {code ? (
         <SavedQuote api={api} onSignIn={onSignIn} code={code} search={search} />
       ) : selection ? (
@@ -115,7 +115,7 @@ export function QuotePage({ api, onSignIn }: PageProps) {
         <p className="text-muted">Chọn xe và thời gian thuê để xem báo giá.</p>
       )}
       {!code && (
-        <Link className="customer-button" to={searchReturnPath(search)}>
+        <Link className="ui-button" to={searchReturnPath(search)}>
           Về trang tìm xe
         </Link>
       )}

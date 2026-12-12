@@ -49,7 +49,7 @@ function BankAccountForm({
     <form onSubmit={save} autoComplete="off">
       <fieldset disabled={action.working} className="grid min-w-0 gap-4">
         {fieldNames.map((key) => (
-          <label className="customer-field" key={key}>
+          <label className="ui-field" key={key}>
             {bankFields[key]}
             <input
               name={key}
@@ -64,13 +64,10 @@ function BankAccountForm({
           <PrivateApiError error={action.error} onSignIn={onSignIn} />
         )}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            className="customer-button customer-button-primary"
-          >
+          <button type="submit" className="ui-button ui-button-primary">
             {action.working ? "Đang lưu…" : "Lưu tài khoản"}
           </button>
-          <button type="button" className="customer-button" onClick={onCancel}>
+          <button type="button" className="ui-button" onClick={onCancel}>
             Huỷ
           </button>
         </div>
@@ -108,10 +105,10 @@ export function BankAccountPage({
 
   return (
     <section
-      className="customer-card mx-auto max-w-2xl"
+      className="ui-card mx-auto max-w-2xl"
       aria-labelledby="bank-account-title"
     >
-      <h1 id="bank-account-title" className="customer-title">
+      <h1 id="bank-account-title" className="ui-title">
         Tài khoản ngân hàng
       </h1>
       <p className="mt-3 text-muted">
@@ -122,7 +119,7 @@ export function BankAccountPage({
           <p role="status">Đang tải tài khoản ngân hàng…</p>
         )}
         {saved && (
-          <p role="status" className="font-semibold text-accent-strong">
+          <p role="status" className="font-semibold text-accent">
             Đã lưu tài khoản ngân hàng.
           </p>
         )}
@@ -159,7 +156,7 @@ export function BankAccountPage({
               )}
               <button
                 type="button"
-                className="customer-button customer-button-primary justify-self-start"
+                className="ui-button ui-button-primary justify-self-start"
                 onClick={() => {
                   setSaved(false);
                   setEditing(true);

@@ -2,7 +2,15 @@ import { ErrorPanel, useWebSession } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
-import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router";
+import {
+  BrowserRouter,
+  Link,
+  Route,
+  Routes,
+  matchPath,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { AccountPanel } from "../features/account/components/AccountPanel";
 import { BankAccountPage } from "../features/bank-account/components/BankAccountPage";
 import { BookingDetailPage } from "../features/booking/components/BookingDetailPage";
@@ -13,6 +21,32 @@ import { SearchPage } from "../features/search/components/SearchPage";
 import { takeReturnPath, withReturnPath } from "../lib/return-path";
 import { AppHeader } from "./AppHeader";
 
+const privatePageTitles = [
+  ["/tai-khoan", "Tài khoản của tôi"],
+  ["/bao-gia/:code?", "Báo giá"],
+  ["/don-cua-toi/:code", "Chi tiết đơn thuê"],
+  ["/don-cua-toi", "Đơn của tôi"],
+  ["/giay-to", "Giấy tờ"],
+  ["/tai-khoan-ngan-hang", "Tài khoản ngân hàng"],
+] as const;
+
+function PageTitle({ signedIn }: { signedIn: boolean }) {
+  const { pathname } = useLocation();
+  const privatePage = privatePageTitles.find(([pattern]) =>
+    matchPath(pattern, pathname),
+  );
+  let title = "Không tìm thấy trang";
+  if (privatePage) title = signedIn ? privatePage[1] : "Đăng nhập";
+  else if (matchPath("/", pathname)) title = "Tìm xe";
+  else if (matchPath("/auth/callback", pathname)) title = "Đăng nhập";
+
+  useEffect(() => {
+    document.title = `${title} | AresOto`;
+  }, [title]);
+
+  return null;
+}
+
 function Login({
   onSignIn,
   working,
@@ -21,17 +55,14 @@ function Login({
   working: boolean;
 }) {
   return (
-    <section
-      className="customer-card mx-auto max-w-md"
-      aria-labelledby="login-title"
-    >
-      <h1 id="login-title" className="customer-title">
+    <section className="ui-card mx-auto max-w-md" aria-labelledby="login-title">
+      <h1 id="login-title" className="ui-title">
         Đăng nhập
       </h1>
       <p className="mt-3 text-muted">Dùng số điện thoại để nhận mã xác minh.</p>
       <button
         type="button"
-        className="customer-button customer-button-primary mt-6 w-full"
+        className="ui-button ui-button-primary mt-6 w-full"
         disabled={working}
         onClick={onSignIn}
       >
@@ -61,7 +92,7 @@ export function App({ services }: { services: WebServices }) {
   // Keycloak cần URL gốc của callback trước khi router đọc và thay đổi URL.
   if (session.status === "checking") {
     return (
-      <main className="customer-main">
+      <main className="app-main">
         <p role="status">Đang kiểm tra phiên đăng nhập…</p>
       </main>
     );
@@ -72,14 +103,15 @@ export function App({ services }: { services: WebServices }) {
 
   return (
     <BrowserRouter>
+      <PageTitle signedIn={signedIn} />
       <a
         href="#noi-dung"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-60 focus:bg-white focus:p-3"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-60 focus:min-h-11 focus:bg-surface focus:p-3"
       >
         Đến nội dung chính
       </a>
       <AppHeader signedIn={signedIn} />
-      <main id="noi-dung" className="customer-main" tabIndex={-1}>
+      <main id="noi-dung" className="app-main" tabIndex={-1}>
         {session.error !== null && (
           <div className="mx-auto mb-5 max-w-xl">
             <ErrorPanel error={session.error} />
@@ -158,12 +190,9 @@ export function App({ services }: { services: WebServices }) {
           <Route
             path="*"
             element={
-              <section className="customer-card">
-                <h1 className="customer-title">Không tìm thấy trang</h1>
-                <Link
-                  to="/"
-                  className="customer-button customer-button-primary mt-6"
-                >
+              <section className="ui-card">
+                <h1 className="ui-title">Không tìm thấy trang</h1>
+                <Link to="/" className="ui-button ui-button-primary mt-6">
                   Về trang tìm xe
                 </Link>
               </section>

@@ -28,20 +28,20 @@ export function RentalDateField({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className="customer-button w-full justify-start">
+        <button type="button" className="ui-button w-full justify-start">
           {label}: {date ? dateLabel.format(date) : "Chọn ngày"}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/35" />
+        <Dialog.Overlay className="ui-dialog-overlay" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="search-calendar fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-max max-w-[calc(100vw-2rem)] -translate-1/2 overflow-y-auto rounded-2xl bg-white p-4 shadow-lg"
+          className="ui-dialog search-calendar fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-max max-w-[calc(100vw-2rem)] -translate-1/2 overflow-y-auto p-4"
         >
           <div className="mb-3 flex items-center justify-between gap-4">
             <Dialog.Title className="font-bold">{label}</Dialog.Title>
             <Dialog.Close asChild>
-              <button type="button" className="customer-button">
+              <button type="button" className="ui-button">
                 Đóng
               </button>
             </Dialog.Close>

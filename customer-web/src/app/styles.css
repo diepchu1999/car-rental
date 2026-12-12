@@ -1,72 +1,188 @@
 @import "tailwindcss" source("../");
+@import "./tokens.css";
 
-@theme {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --color-ink: #142d25;
-  --color-muted: #52665b;
-  --color-surface: #f4f6f1;
-  --color-line: #d8e2da;
-  --color-soft: #edf4ee;
-  --color-accent: #1d694d;
-  --color-accent-strong: #15513b;
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-on-accent-muted: var(--on-accent-muted);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-ink: var(--ok-ink);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-ink: var(--neutral-ink);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-placeholder-bg: var(--placeholder-bg);
+  --color-placeholder-ink: var(--placeholder-ink);
+  --color-focus: var(--focus);
+  --color-selection: var(--selection);
+  --color-backdrop: var(--backdrop);
+  --font-sans: "Work Sans Variable", system-ui, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+}
+
+@utility shadow-small {
+  box-shadow: var(--shadow-small);
+}
+
+@utility shadow-ticket {
+  box-shadow: var(--shadow-ticket);
 }
 
 @layer base {
-  body {
-    @apply min-h-dvh bg-surface text-ink antialiased;
+  html.customer-web {
+    color-scheme: light;
   }
 
-  :is(a, button):focus-visible {
-    @apply outline-2 outline-offset-3 outline-accent;
+  body {
+    @apply min-h-dvh bg-paper font-sans text-ink antialiased;
+    font-weight: 450;
+    line-height: 1.55;
+  }
+
+  :where(h1, h2, h3) {
+    @apply font-display text-balance;
+    letter-spacing: -0.018em;
+  }
+
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+    @apply outline-3 outline-offset-3 outline-focus;
+  }
+
+  ::selection {
+    @apply bg-selection text-ink;
   }
 }
 
 @layer components {
-  .customer-main {
-    @apply mx-auto min-w-0 max-w-6xl px-4 py-10 sm:px-8 sm:py-16;
+  .app-main {
+    @apply mx-auto min-w-0 max-w-7xl px-4 py-8 sm:px-8 sm:py-12;
   }
 
-  .customer-card {
-    @apply w-full rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-9;
+  .ui-card {
+    @apply w-full min-w-0 rounded-[14px] border border-line bg-surface p-5 shadow-small sm:p-9;
   }
 
-  .customer-title {
-    @apply text-3xl font-bold tracking-tight text-balance sm:text-4xl;
+  .ui-title {
+    @apply font-display leading-[1.07] font-semibold text-balance;
+    font-size: clamp(2.65rem, 5.3vw, 4.7rem);
+    letter-spacing: -0.018em;
   }
 
-  .customer-button {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-white px-3.5 py-2 text-center text-sm font-semibold hover:bg-soft disabled:cursor-wait disabled:opacity-70;
+  .ui-button {
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-center text-sm leading-snug font-semibold text-ink;
   }
 
-  .customer-button-primary {
-    @apply border-accent bg-accent text-white hover:border-accent-strong hover:bg-accent-strong;
+  .ui-button:not(:disabled) {
+    @apply cursor-pointer;
   }
 
-  .customer-nav-link {
-    @apply inline-flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-muted hover:bg-soft hover:text-ink aria-[current=page]:bg-soft aria-[current=page]:text-accent-strong;
+  .ui-button:disabled {
+    @apply cursor-wait;
   }
 
-  .customer-field {
+  .ui-button:not(:disabled):hover {
+    @apply border-accent text-accent;
+  }
+
+  .ui-button-primary {
+    @apply border-accent bg-accent text-on-accent shadow-small;
+    transition: transform 150ms ease;
+  }
+
+  .ui-button-primary:not(:disabled):hover {
+    @apply text-on-accent;
+    box-shadow: var(--shadow-small), var(--shadow-small);
+    transform: translateY(-1px);
+  }
+
+  .ui-button-primary:not(:disabled):active {
+    transform: translateY(1px);
+  }
+
+  .ui-button-danger {
+    @apply text-danger;
+  }
+
+  .ui-button-danger:not(:disabled):hover {
+    @apply border-danger text-danger;
+  }
+
+  .ui-nav-link {
+    @apply inline-flex min-h-11 min-w-11 items-center rounded-lg px-3.5 text-sm font-semibold text-muted hover:bg-soft hover:text-ink aria-[current=page]:bg-soft aria-[current=page]:text-accent;
+  }
+
+  .ui-nav-link-top[aria-current="page"] {
+    @apply relative bg-surface text-accent;
+  }
+
+  .ui-nav-link-top[aria-current="page"]::after {
+    @apply absolute inset-x-3 bottom-0 h-0.75 bg-accent;
+    content: "";
+  }
+
+  .ui-field {
     @apply grid min-w-0 content-start gap-1.5 text-sm font-semibold;
   }
 
-  .customer-field > :is(input, select) {
-    @apply min-h-11 w-full min-w-0 rounded-xl border border-line bg-white px-3 py-2 text-base font-normal;
+  .ui-field > :is(input, select, textarea) {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base font-normal text-ink;
   }
 
-  .customer-field > :is(input, select):focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent;
+  .ui-dialog {
+    @apply rounded-[14px] border border-line bg-surface text-ink shadow-ticket;
+  }
+
+  .ui-dialog-overlay {
+    @apply fixed inset-0 z-40 bg-backdrop;
   }
 
   .search-branch-pin {
-    @apply rounded-full border-3 border-white bg-accent shadow-md;
+    @apply rounded-full border-3 border-surface bg-accent shadow-small;
   }
 
   .search-calendar .rdp-root {
-    --rdp-accent-color: var(--color-accent);
+    --rdp-accent-color: var(--accent);
     --rdp-day-width: 2.25rem;
     --rdp-day-height: 2.25rem;
     --rdp-day_button-width: 2.25rem;
     --rdp-day_button-height: 2.25rem;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-button-primary {
+      transition: none;
+    }
+
+    .ui-button-primary:not(:disabled):is(:hover, :active) {
+      transform: none;
+      box-shadow: var(--shadow-small);
+    }
+  }
+}
+
+/* CSS dùng chung của ErrorPanel nằm ngoài layer. Giới hạn ghi đè ở app khách. */
+html.customer-web .portal-error {
+  @apply border-danger bg-danger-bg text-danger;
+}
+
+html.customer-web .portal-error-reference {
+  @apply text-danger;
 }

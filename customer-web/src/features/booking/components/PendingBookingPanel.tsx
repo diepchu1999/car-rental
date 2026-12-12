@@ -99,7 +99,7 @@ export function PendingBookingPanel({
             </p>
             <button
               type="button"
-              className="customer-button"
+              className="ui-button"
               disabled={disabled}
               onClick={onRefresh}
             >
@@ -109,7 +109,7 @@ export function PendingBookingPanel({
         )}
       </div>
       {declared && (
-        <p className="font-semibold text-accent-strong">
+        <p className="font-semibold text-accent">
           Đã báo chuyển cọc. Đang chờ kế toán đối chiếu.
         </p>
       )}
@@ -122,7 +122,7 @@ export function PendingBookingPanel({
       {failure === "BANK_ACCOUNT_REQUIRED" && (
         <Link
           to="/tai-khoan-ngan-hang"
-          className="customer-button justify-self-start"
+          className="ui-button justify-self-start"
         >
           Đăng ký tài khoản ngân hàng
         </Link>
@@ -131,7 +131,7 @@ export function PendingBookingPanel({
         {transfer && !declared && booking.depositStatus === "PENDING" && (
           <button
             type="button"
-            className="customer-button customer-button-primary"
+            className="ui-button ui-button-primary"
             disabled={disabled}
             onClick={onDeclare}
           >
@@ -142,15 +142,15 @@ export function PendingBookingPanel({
           <Dialog.Trigger asChild>
             <button
               type="button"
-              className="customer-button"
+              className="ui-button ui-button-danger"
               disabled={disabled}
             >
               Huỷ đơn
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/35" />
-            <Dialog.Content className="customer-card fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4">
+            <Dialog.Overlay className="ui-dialog-overlay" />
+            <Dialog.Content className="ui-dialog fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 p-5">
               <Dialog.Title className="text-lg font-bold">
                 Huỷ đơn {booking.code}?
               </Dialog.Title>
@@ -159,14 +159,14 @@ export function PendingBookingPanel({
               </Dialog.Description>
               <div className="flex flex-wrap gap-3">
                 <Dialog.Close asChild>
-                  <button type="button" className="customer-button">
+                  <button type="button" className="ui-button">
                     Giữ đơn
                   </button>
                 </Dialog.Close>
                 <Dialog.Close asChild>
                   <button
                     type="button"
-                    className="customer-button customer-button-primary"
+                    className="ui-button ui-button-primary"
                     disabled={disabled}
                     onClick={onCancel}
                   >

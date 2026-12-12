@@ -62,7 +62,7 @@ export function DocumentForm({
     >
       <fieldset disabled={action.working} className="grid min-w-0 gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="customer-field">
+          <label className="ui-field">
             {isIdentityCard ? "Số CCCD" : "Số GPLX"}
             <input
               name="number"
@@ -73,28 +73,28 @@ export function DocumentForm({
           </label>
           {isIdentityCard ? (
             <>
-              <label className="customer-field">
+              <label className="ui-field">
                 Họ và tên
                 <input name="fullName" required autoComplete="off" />
               </label>
-              <label className="customer-field">
+              <label className="ui-field">
                 Ngày sinh
                 <input name="birthDate" type="date" required />
               </label>
             </>
           ) : (
             <>
-              <label className="customer-field">
+              <label className="ui-field">
                 Hạng GPLX
                 <input name="licenseClass" required autoComplete="off" />
               </label>
-              <label className="customer-field">
+              <label className="ui-field">
                 Ngày cấp
                 <input name="issuedOn" type="date" required />
               </label>
             </>
           )}
-          <label className="customer-field">
+          <label className="ui-field">
             Ngày hết hạn
             <input name="expiresOn" type="date" required />
           </label>
@@ -127,13 +127,10 @@ export function DocumentForm({
           )
         )}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            className="customer-button customer-button-primary"
-          >
+          <button type="submit" className="ui-button ui-button-primary">
             {action.working ? "Đang tải ảnh và nộp giấy tờ…" : "Nộp giấy tờ"}
           </button>
-          <button type="button" className="customer-button" onClick={onCancel}>
+          <button type="button" className="ui-button" onClick={onCancel}>
             Đóng biểu mẫu
           </button>
         </div>

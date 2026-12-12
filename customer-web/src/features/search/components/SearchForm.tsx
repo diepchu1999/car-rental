@@ -24,7 +24,7 @@ function SearchSelect({
   value: string;
 }) {
   return (
-    <label className="customer-field">
+    <label className="ui-field">
       {label}
       <select
         name={name}
@@ -128,7 +128,7 @@ export function SearchForm({
   }
 
   return (
-    <form className="customer-card grid gap-6" onSubmit={submit}>
+    <form className="ui-card grid gap-6" onSubmit={submit}>
       <section aria-labelledby="search-position-title">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="search-position-title" className="text-lg font-bold">
@@ -136,7 +136,7 @@ export function SearchForm({
           </h2>
           <button
             type="button"
-            className="customer-button"
+            className="ui-button"
             onClick={locate}
             disabled={locating}
           >
@@ -169,7 +169,7 @@ export function SearchForm({
               date={startDay}
               onChange={setStartDay}
             />
-            <label className="customer-field">
+            <label className="ui-field">
               Giờ nhận
               <input
                 type="time"
@@ -183,7 +183,7 @@ export function SearchForm({
               date={endDay}
               onChange={setEndDay}
             />
-            <label className="customer-field">
+            <label className="ui-field">
               Giờ trả
               <input
                 type="time"
@@ -203,7 +203,7 @@ export function SearchForm({
               options={{ DAILY: "Theo ngày", HOURLY: "Theo giờ" }}
               value={initial.get("rentalType") ?? "DAILY"}
             />
-            <label className="customer-field">
+            <label className="ui-field">
               Bán kính (km)
               <input
                 type="number"
@@ -241,7 +241,7 @@ export function SearchForm({
           </label>
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="customer-field">
+          <label className="ui-field">
             Số chỗ
             <select name="seats" defaultValue={initial.get("seats") ?? ""}>
               <option value="">Tất cả</option>
@@ -258,15 +258,15 @@ export function SearchForm({
             options={{ "": "Tất cả", ...transmissionLabels }}
             value={initial.get("transmission") ?? ""}
           />
-          <label className="customer-field">
+          <label className="ui-field">
             Hãng xe
             <input name="make" defaultValue={initial.get("make") ?? ""} />
           </label>
-          <label className="customer-field">
+          <label className="ui-field">
             Dòng xe
             <input name="model" defaultValue={initial.get("model") ?? ""} />
           </label>
-          <label className="customer-field">
+          <label className="ui-field">
             Tiền thuê từ (₫)
             <input
               name="minRentalAmount"
@@ -274,7 +274,7 @@ export function SearchForm({
               defaultValue={initial.get("minRentalAmount") ?? ""}
             />
           </label>
-          <label className="customer-field">
+          <label className="ui-field">
             Tiền thuê đến (₫)
             <input
               name="maxRentalAmount"
@@ -297,7 +297,7 @@ export function SearchForm({
       )}
       <button
         type="submit"
-        className="customer-button customer-button-primary w-full sm:w-auto sm:justify-self-end"
+        className="ui-button ui-button-primary w-full sm:w-auto sm:justify-self-end"
       >
         Tìm xe
       </button>

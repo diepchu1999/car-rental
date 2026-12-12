@@ -59,14 +59,14 @@ function Versions({ head }: { head?: DocumentHead }) {
       {latest ? (
         <div className="rounded-xl bg-surface p-4">
           <h3 className="font-semibold">Bản nộp mới nhất</h3>
-          <p className="text-sm font-semibold text-accent-strong">
+          <p className="text-sm font-semibold text-accent">
             {latest.status && Object.hasOwn(statusLabels, latest.status)
               ? statusLabels[latest.status]
               : "Chưa rõ trạng thái"}
           </p>
           <DocumentMetadata entry={latest} />
           {latest.status === "REJECTED" && (
-            <div className="mt-3 grid gap-1 rounded-lg border border-line bg-white p-3">
+            <div className="mt-3 grid gap-1 rounded-lg border border-line bg-surface p-3">
               <p>{rejectionMessage(latest.rejectionCode)}</p>
               {latest.rejectionNote && (
                 <p className="text-sm whitespace-pre-wrap wrap-anywhere text-muted">
@@ -119,11 +119,11 @@ export function DocumentsPage({
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="customer-title">Giấy tờ</h1>
+        <h1 className="ui-title">Giấy tờ</h1>
         {documents.isSuccess && (
           <button
             type="button"
-            className="customer-button"
+            className="ui-button"
             disabled={documents.isFetching}
             onClick={() => void documents.refetch()}
           >
@@ -135,7 +135,7 @@ export function DocumentsPage({
       {notice && (
         <p
           role="status"
-          className="rounded-xl bg-soft p-3 font-semibold text-accent-strong"
+          className="rounded-xl bg-soft p-3 font-semibold text-accent"
         >
           {notice}
         </p>
@@ -157,7 +157,7 @@ export function DocumentsPage({
           return (
             <section
               key={type}
-              className="customer-card sm:p-6"
+              className="ui-card sm:p-6"
               aria-labelledby={`document-${type}`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -167,7 +167,7 @@ export function DocumentsPage({
                 {editing === null && (
                   <button
                     type="button"
-                    className="customer-button"
+                    className="ui-button"
                     onClick={() => {
                       setEditing(type);
                       setNotice("");

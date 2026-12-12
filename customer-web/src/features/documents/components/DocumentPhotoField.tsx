@@ -59,13 +59,13 @@ export function DocumentPhotoField({
 
   return (
     <div className="grid min-w-0 content-start gap-2">
-      <label className="customer-field">
+      <label className="ui-field">
         {label}
         <input
           type="file"
           accept={acceptedDocumentImages}
           required
-          className="block file:mr-3 file:rounded-sm file:border-0 file:bg-soft file:px-2 file:py-1 file:text-sm file:font-semibold file:text-accent-strong"
+          className="block file:mr-3 file:rounded-sm file:border-0 file:bg-soft file:px-2 file:py-1 file:text-sm file:font-semibold file:text-accent"
           onChange={(event) => {
             const input = event.currentTarget;
             const file = input.files?.[0];

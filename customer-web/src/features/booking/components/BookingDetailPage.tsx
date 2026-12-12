@@ -72,8 +72,8 @@ function BookingByCode({ api, code, onSignIn }: PageProps & { code: string }) {
   }
 
   return (
-    <section className="customer-card mx-auto max-w-2xl space-y-5">
-      <h1 className="customer-title">Chi tiết đơn thuê</h1>
+    <section className="ui-card mx-auto max-w-2xl space-y-5">
+      <h1 className="ui-title">Chi tiết đơn thuê</h1>
       {booking.isError ? (
         <PrivateApiError
           error={booking.error}
@@ -106,7 +106,7 @@ function BookingByCode({ api, code, onSignIn }: PageProps & { code: string }) {
       ) : (
         <p role="status">Đang tải đơn thuê…</p>
       )}
-      <Link className="customer-button" to="/don-cua-toi">
+      <Link className="ui-button" to="/don-cua-toi">
         Về Đơn của tôi
       </Link>
     </section>

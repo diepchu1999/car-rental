@@ -23,14 +23,14 @@ export function AccountPanel({
 
   return (
     <section
-      className="customer-card mx-auto max-w-3xl"
+      className="ui-card mx-auto max-w-3xl"
       aria-labelledby="account-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 id="account-title" className="customer-title">
+        <h1 id="account-title" className="ui-title">
           Tài khoản của tôi
         </h1>
-        <button className="customer-button" type="button" onClick={onSignOut}>
+        <button className="ui-button" type="button" onClick={onSignOut}>
           Đăng xuất
         </button>
       </div>
@@ -43,7 +43,7 @@ export function AccountPanel({
         <div className="mt-5">
           <ErrorPanel error={account.error}>
             <button
-              className="customer-button"
+              className="ui-button"
               type="button"
               onClick={needsSignIn ? onSignIn : () => void account.refetch()}
             >

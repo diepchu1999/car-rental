@@ -60,7 +60,7 @@ export function DepositTransferDetails({
             </div>
             {copy && (
               <button
-                className="customer-button"
+                className="ui-button"
                 type="button"
                 aria-label={`Sao chép ${label.toLowerCase()}`}
                 onClick={() => void copyValue(label, copy)}

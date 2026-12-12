@@ -27,7 +27,7 @@ export function BookingListPage({
 
   return (
     <section className="mx-auto grid max-w-3xl gap-5">
-      <h1 className="customer-title">Đơn của tôi</h1>
+      <h1 className="ui-title">Đơn của tôi</h1>
       {bookings.isPending && <p role="status">Đang tải danh sách đơn…</p>}
       {bookings.isError && (
         <PrivateApiError
@@ -41,9 +41,9 @@ export function BookingListPage({
         />
       )}
       {bookings.data && items.length === 0 && (
-        <div className="customer-card space-y-4">
+        <div className="ui-card space-y-4">
           <p>Bạn chưa có đơn thuê.</p>
-          <Link to="/" className="customer-button customer-button-primary">
+          <Link to="/" className="ui-button ui-button-primary">
             Tìm xe
           </Link>
         </div>
@@ -53,11 +53,11 @@ export function BookingListPage({
           {items.map((booking, index) => (
             <li
               key={booking.code ?? index}
-              className="customer-card grid min-w-0 gap-4 sm:p-6"
+              className="ui-card grid min-w-0 gap-4 sm:p-6"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 wrap-anywhere">
                 <h2 className="font-bold">{booking.code ?? "Đơn thuê"}</h2>
-                <p className="text-sm font-semibold text-accent-strong">
+                <p className="text-sm font-semibold text-accent">
                   {bookingStatusLabel(booking.status)}
                 </p>
               </div>
@@ -69,7 +69,7 @@ export function BookingListPage({
                 {booking.code && (
                   <Link
                     to={`/don-cua-toi/${encodeURIComponent(booking.code)}`}
-                    className="customer-button"
+                    className="ui-button"
                     aria-label={`Xem đơn ${booking.code}`}
                   >
                     Xem đơn
@@ -83,7 +83,7 @@ export function BookingListPage({
       {bookings.hasNextPage && !bookings.isFetchNextPageError && (
         <button
           type="button"
-          className="customer-button justify-self-center"
+          className="ui-button justify-self-center"
           disabled={bookings.isFetching}
           onClick={() => void bookings.fetchNextPage()}
         >
