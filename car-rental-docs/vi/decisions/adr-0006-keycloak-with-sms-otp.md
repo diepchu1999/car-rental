@@ -30,6 +30,8 @@ Thêm nữa, Keycloak SPI là Java — cùng ngôn ngữ với backend (ADR-0002
 - Token trên mobile lưu ở Keychain/Keystore, không lưu ở AsyncStorage.
 - Realm export vào repo để tái lập được ở local.
 - Adapter gửi SMS ở local là mock — in OTP ra log.
+- Môi trường thử nghiệm dùng adapter thử nghiệm riêng: chỉ nhận danh sách số thử, dùng mã cố định, không gửi SMS
+  (ADR-0016 §8, chốt 12/12/2026). Chạy thật cần nhà cung cấp SMS thật — chưa chọn.
 
 ## Làm rõ 12/10/2026 — luồng tài khoản cho lát cắt 1
 

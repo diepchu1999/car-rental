@@ -45,6 +45,10 @@ Chỉ giữ trong bộ nhớ, làm mới bằng refresh token; không lưu `loca
 - Access token có hạn ngắn; giữ phiên bằng refresh token, không bằng access token dài hạn.
 - **Phiên 30 ngày trong `realm-export.json` chỉ dành cho local** (Tech Owner yêu cầu, Task 8b) và đang áp cả
   cho nhân viên qua `admin-web`. **Trước khi chạy thật phải đặt lại**, tách thời hạn phiên khách và nhân viên.
+  - **Ngoại lệ môi trường thử nghiệm** (Tech Owner chốt 12/12/2026): giữ 30 ngày.
+  - Lý do: môi trường này chỉ có dữ liệu giả, có lớp chặn người lạ, và chỉ số trong danh sách số thử mới đăng nhập
+    được (ADR-0016 §8).
+  - Ngoại lệ này không thay việc phải đặt lại trước khi chạy thật.
 - Deep link redirect URI đăng ký chính xác, **không dùng ký tự đại diện**.
 
 ## 2. Phân quyền

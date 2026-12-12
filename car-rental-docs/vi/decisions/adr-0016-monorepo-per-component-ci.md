@@ -80,6 +80,21 @@ Image Keycloak dùng cho bất kỳ môi trường nào ngoài local thì:
 
 Jar SMS giả chỉ được mount trong `infra/docker-compose.yml` cho local.
 
+**Môi trường thử nghiệm — Tech Owner chốt 12/12/2026.** Người dùng là Tech Owner và vài người được mời, chỉ dùng dữ
+liệu giả. Image Keycloak của môi trường này kèm một **JAR SMS thử nghiệm riêng**, không phải JAR local:
+- chỉ nhận các số điện thoại có trong **danh sách số thử** khai báo trong cấu hình; số ngoài danh sách bị từ chối;
+- **không gửi SMS nào**; mã OTP của số thử là **một mã cố định** đọc từ bí mật của môi trường. Mã này không nằm
+  trong repo, không nằm trong image, không in ra log;
+- thiếu danh sách số thử hoặc thiếu mã thì **từ chối khởi động**;
+- giới hạn gửi và nhập mã của BR-129 vẫn áp như cũ, vì phần lõi OTP không đổi.
+
+Image cho môi trường chạy thật **không bao giờ** kèm JAR này. JAR lõi không có đường nào bật mã cố định chỉ bằng
+cấu hình.
+
+Lý do: chạy thật chưa có nhà cung cấp SMS. Người được mời không đọc được log máy chủ, nên mã ngẫu nhiên ghi vào log
+chỉ dùng được khi một mình Tech Owner thử. Người lạ không có số trong danh sách nên không đăng nhập được, kể cả
+khi biết mã.
+
 ## Lý do
 Code hiện tại có bốn chỗ ràng các thành phần với nhau. Tách repo sẽ cắt đứt cả bốn.
 
@@ -127,7 +142,8 @@ Tách repo chỉ khi có ít nhất một trong các điều sau:
 - **CI chậm vì repo lớn, và có số đo chứng minh.** Chưa đo thì chưa phải vấn đề.
 
 ## Chưa chốt — quyết trong task môi trường thử nghiệm
-- **Registry chứa image.** Ứng viên: GitHub Container Registry, cùng nơi với repo.
+- **Registry chứa image.** Ứng viên: GitHub Container Registry, cùng nơi với repo. Repo đang **công khai**, nên
+  image đẩy lên đó cũng công khai. Điều này chỉ chấp nhận được vì image không chứa bí mật (quyết định 7).
 - **Nơi chạy và cách triển khai.**
 - **Cách phục vụ hai web tĩnh.** Cần reverse proxy đưa `/api` về cùng origin, vì backend không mở CORS
   (frontend-guideline §1a).
