@@ -3,12 +3,9 @@ import { useState } from "react";
 import { DayPicker } from "react-day-picker";
 import { vi } from "react-day-picker/locale";
 import "react-day-picker/style.css";
-import { vietnamTimeZone } from "../search-criteria";
+import { SearchIcon } from "./SearchIcon";
+import { vietnamDateLabel, vietnamTimeZone } from "../search-criteria";
 
-const dateLabel = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: vietnamTimeZone,
-  dateStyle: "medium",
-});
 const calendarDayLabel = new Intl.DateTimeFormat("vi-VN", {
   timeZone: vietnamTimeZone,
   dateStyle: "full",
@@ -28,15 +25,22 @@ export function RentalDateField({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className="ui-button w-full justify-start">
-          {label}: {date ? dateLabel.format(date) : "Chọn ngày"}
+        <button
+          type="button"
+          className="search-date-trigger"
+          aria-label={
+            label + ": " + (date ? calendarDayLabel.format(date) : "Chọn ngày")
+          }
+        >
+          <SearchIcon name="calendar" size={16} />
+          {date ? vietnamDateLabel(date) : label}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="ui-dialog search-calendar fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-max max-w-[calc(100vw-2rem)] -translate-1/2 overflow-y-auto p-4"
+          className="ui-dialog search-calendar fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-max max-w-[calc(100vw-2rem)] -translate-1/2 overflow-y-auto p-3"
         >
           <div className="mb-3 flex items-center justify-between gap-4">
             <Dialog.Title className="font-bold">{label}</Dialog.Title>

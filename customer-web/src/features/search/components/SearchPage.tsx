@@ -6,6 +6,8 @@ import { searchVehicles } from "../api/search-vehicles";
 import { readSearchQuery } from "../search-criteria";
 import type { SearchBranch, SearchQuery, SearchVehicle } from "../types";
 import { SearchForm } from "./SearchForm";
+import { SearchGuide } from "./SearchGuide";
+import "./SearchPage.css";
 import { SearchResults } from "./SearchResults";
 
 function parseCriteria(params: URLSearchParams) {
@@ -61,37 +63,48 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
 
   return (
     <div className="grid gap-6">
-      <h1 className="ui-title">Tìm xe</h1>
       <SearchForm
         key={key}
         initial={params}
         branches={[...branches.values()]}
+        query={query}
         onSearch={submit}
-      />
-      {criteriaError !== undefined && <ErrorPanel error={criteriaError} />}
-      {query !== null && (
-        <section aria-labelledby="search-results-title" className="grid gap-4">
-          <h2
-            id="search-results-title"
-            className="text-2xl font-bold tracking-tight"
-          >
-            Kết quả tìm xe
-          </h2>
-          {results.isPending && <p role="status">Đang tìm xe…</p>}
-          {results.isError && <ErrorPanel error={results.error} />}
-          {results.data && <SearchResults vehicles={vehicles} criteria={key} />}
-          {results.hasNextPage && (
+      >
+        {results.isPending && (
+          <>
+            <p role="status">Đang tìm xe…</p>
+            <div className="search-skeleton" aria-hidden="true">
+              <div />
+              <div />
+              <div />
+            </div>
+          </>
+        )}
+        {results.isError && (
+          <ErrorPanel error={results.error}>
             <button
               type="button"
-              className="ui-button justify-self-center"
-              disabled={results.isFetching}
-              onClick={() => void results.fetchNextPage()}
+              className="ui-button"
+              onClick={() => void results.refetch()}
             >
-              {results.isFetchingNextPage ? "Đang tải thêm…" : "Xem thêm xe"}
+              Thử lại
             </button>
-          )}
-        </section>
-      )}
+          </ErrorPanel>
+        )}
+        {results.data && <SearchResults vehicles={vehicles} criteria={key} />}
+        {results.hasNextPage && (
+          <button
+            type="button"
+            className="ui-button mt-4"
+            disabled={results.isFetching}
+            onClick={() => void results.fetchNextPage()}
+          >
+            {results.isFetchingNextPage ? "Đang tải thêm…" : "Xem thêm xe"}
+          </button>
+        )}
+      </SearchForm>
+      {criteriaError !== undefined && <ErrorPanel error={criteriaError} />}
+      {query === null && <SearchGuide />}
     </div>
   );
 }

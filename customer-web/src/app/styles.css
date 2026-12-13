@@ -154,18 +154,6 @@
     @apply fixed inset-0 z-40 bg-backdrop;
   }
 
-  .search-branch-pin {
-    @apply rounded-full border-3 border-surface bg-accent shadow-small;
-  }
-
-  .search-calendar .rdp-root {
-    --rdp-accent-color: var(--accent);
-    --rdp-day-width: 2.25rem;
-    --rdp-day-height: 2.25rem;
-    --rdp-day_button-width: 2.25rem;
-    --rdp-day_button-height: 2.25rem;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .ui-button-primary {
       transition: none;

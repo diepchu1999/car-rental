@@ -31,11 +31,13 @@ Trạng thái chọn qua tham số `?state=` trên địa chỉ, hoặc qua ô "
 - **Bản này khác bản codex bàn giao ở một chỗ:** câu về cọc ở trang đầu có thêm "Chỉ hoàn khi huỷ đơn đúng quy
   định" (BR-202, review 11/12/2026).
 
-## Ảnh trang đầu chưa kèm
-`assets/pho-viet.webp` và `assets/pho-viet-nho.webp` **chưa đưa vào repo** vì chưa có nguồn và giấy phép
-(frontend-guideline §9.7). Mở bản này thì khung ảnh ở trang đầu trống, chỉ hiện chữ thay thế.
+## Ảnh trang đầu không kèm trong bản mẫu
+Tech Owner duyệt nguồn ảnh ngày 12/12/2026. Ảnh do AI tạo; nguồn ghi ở frontend-guideline §9.7.
 
-Bản đầy đủ có ảnh nằm ở `.ai/reports/aresoto-customer-web/`. Thư mục đó bị gitignore, chỉ có trên máy Tech Owner.
+Bản mẫu vẫn **không** kèm `assets/pho-viet.webp` và `assets/pho-viet-nho.webp`, để repo không giữ hai bản sao
+của cùng một ảnh. Mở bản này thì khung ảnh ở trang đầu trống, chỉ hiện chữ thay thế. Xem ảnh ở:
+- `customer-web/src/assets/` — bản dùng trong app;
+- `car-rental-docs/brand/pho-viet-goc.png` — bản gốc.
 
 ## Tài nguyên
 - **Logo:** `assets/khien-xe.svg` và `assets/favicon.svg`. Đây là bản sao; file gốc ở

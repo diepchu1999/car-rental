@@ -1,54 +1,43 @@
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
+import homeCover from "../../../assets/pho-viet.webp";
+import homeCoverSmall from "../../../assets/pho-viet-nho.webp";
 import {
   readMapPosition,
   readVietnamDate,
-  seatOptions,
+  vietnamDateLabel,
   vietnamDateTimeToIso,
   vietnamTime,
 } from "../search-criteria";
-import { fuelLabels, transmissionLabels } from "../types";
-import type { SearchBranch, SearchPosition } from "../types";
+import type { SearchBranch, SearchPosition, SearchQuery } from "../types";
 import { RentalDateField } from "./RentalDateField";
+import { SearchFilters } from "./SearchFilters";
+import { SearchIcon } from "./SearchIcon";
 import { SearchMap } from "./SearchMap";
 
-function SearchSelect({
-  label,
-  name,
-  options,
-  value,
-}: {
-  label: string;
-  name: string;
-  options: Readonly<Record<string, string>>;
-  value: string;
-}) {
-  return (
-    <label className="ui-field">
-      {label}
-      <select
-        name={name}
-        defaultValue={
-          Object.hasOwn(options, value) ? value : Object.keys(options)[0]
-        }
-      >
-        {Object.entries(options).map(([option, label]) => (
-          <option key={option} value={option}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+const rentalTypes = {
+  DAILY: "Theo ngày",
+  HOURLY: "Theo giờ",
+} as const;
+
+function timeSummary(iso: string) {
+  const date = readVietnamDate(iso);
+  return date
+    ? vietnamDateLabel(date) + " · " + vietnamTime(date)
+    : "Chưa có thông tin";
 }
 
 export function SearchForm({
   initial,
   branches,
+  query,
+  children,
   onSearch,
 }: {
   initial: URLSearchParams;
   branches: readonly SearchBranch[];
+  query: SearchQuery | null;
+  children: ReactNode;
   onSearch: (params: URLSearchParams) => void;
 }) {
   const [position, setPosition] = useState(() => readMapPosition(initial));
@@ -58,6 +47,13 @@ export function SearchForm({
   const [endDay, setEndDay] = useState<Date | undefined>(() =>
     readVietnamDate(initial.get("endExclusive")),
   );
+  const [rentalType, setRentalType] = useState(() =>
+    initial.get("rentalType") === "HOURLY" ? "HOURLY" : "DAILY",
+  );
+  const [editing, setEditing] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const resultsMap = useRef<HTMLElement>(null);
+  const showTicket = !query || editing;
   const [positionNote, setPositionNote] = useState("");
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
@@ -78,6 +74,7 @@ export function SearchForm({
         "Không lấy được vị trí. Bạn vẫn có thể đặt ghim trên bản đồ.",
       );
       setLocating(false);
+      setMapOpen(true);
     };
     if (!navigator.geolocation) {
       reportUnavailable();
@@ -124,183 +121,214 @@ export function SearchForm({
         params.set(field, value.trim());
       }
     }
+    setEditing(false);
     onSearch(params);
   }
 
+  const searchMap = (
+    <SearchMap
+      position={position}
+      branches={branches}
+      onPosition={changePosition}
+    />
+  );
+
   return (
-    <form className="ui-card grid gap-6" onSubmit={submit}>
-      <section aria-labelledby="search-position-title">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="search-position-title" className="text-lg font-bold">
-            Vị trí tìm xe
-          </h2>
-          <button
-            type="button"
-            className="ui-button"
-            onClick={locate}
-            disabled={locating}
-          >
-            {locating ? "Đang lấy vị trí…" : "Dùng vị trí của tôi"}
-          </button>
+    <>
+      <form className="search-form" onSubmit={submit}>
+        {query && (
+          <>
+            <div className="search-results-heading">
+              <h1 className="ui-title">Kết quả tìm xe</h1>
+              <button
+                type="button"
+                className="ui-button"
+                aria-expanded={editing}
+                aria-controls="search-criteria"
+                onClick={() => setEditing(!editing)}
+              >
+                {editing ? "Ẩn tiêu chí" : "Sửa tiêu chí"}
+              </button>
+            </div>
+            <dl
+              className="search-journey"
+              aria-label="Giờ thuê theo giờ Việt Nam"
+            >
+              <div>
+                <dt>Nhận xe</dt>
+                <dd>{timeSummary(query.startInclusive ?? "")}</dd>
+              </div>
+              <div>
+                <dt>Trả xe</dt>
+                <dd>{timeSummary(query.endExclusive ?? "")}</dd>
+              </div>
+              <div>
+                <dt>Giờ Việt Nam</dt>
+                <dd>
+                  {query.rentalType === "HOURLY"
+                    ? "Thuê theo giờ"
+                    : query.rentalType === "MONTHLY"
+                      ? "Thuê theo tháng"
+                      : "Thuê theo ngày"}
+                </dd>
+              </div>
+            </dl>
+          </>
+        )}
+        <div
+          id="search-criteria"
+          className={query ? undefined : "search-hero"}
+          hidden={!showTicket}
+        >
+          {!query && (
+            <img
+              className="search-hero-photo"
+              src={homeCover}
+              srcSet={homeCoverSmall + " 800w, " + homeCover + " 1500w"}
+              sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1280px) 69vw, 880px"
+              fetchPriority="high"
+              width={1500}
+              height={1000}
+              alt="Ô tô trên một con phố Việt Nam"
+            />
+          )}
+          <div className="search-ticket">
+            {query ? (
+              <h2 className="search-ticket-title">Tiêu chí tìm xe</h2>
+            ) : (
+              <h1 className="ui-title search-ticket-title">Tìm xe tự lái</h1>
+            )}
+            <p className="text-muted">Nhận và trả xe tại chi nhánh</p>
+
+            <fieldset className="search-mode">
+              <legend className="sr-only">Gói thuê</legend>
+              {(["DAILY", "HOURLY"] as const).map((type) => (
+                <label className="search-mode-option" key={type}>
+                  <input
+                    type="radio"
+                    name="rentalType"
+                    value={type}
+                    checked={type === rentalType}
+                    onChange={() => setRentalType(type)}
+                  />
+                  <span>{rentalTypes[type]}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <div className="search-location">
+              <span className="search-field-label">Điểm tìm xe</span>
+              <strong className="search-location-value">
+                <SearchIcon name="pin" size={22} />
+                {position ? "Đã chọn vị trí tìm xe" : "Chọn vị trí tìm xe"}
+              </strong>
+              <div className="search-location-actions">
+                <button
+                  type="button"
+                  className="search-location-button"
+                  onClick={locate}
+                  disabled={locating}
+                >
+                  <SearchIcon name="navigation" size={16} />
+                  {locating ? "Đang lấy vị trí…" : "Dùng vị trí hiện tại"}
+                </button>
+                <button
+                  type="button"
+                  className="search-location-button"
+                  aria-expanded={query ? undefined : mapOpen}
+                  aria-controls="search-map-panel"
+                  onClick={() =>
+                    query ? resultsMap.current?.focus() : setMapOpen(!mapOpen)
+                  }
+                >
+                  <SearchIcon name="map" size={16} />
+                  {mapOpen && !query ? "Ẩn bản đồ" : "Chọn trên bản đồ"}
+                </button>
+              </div>
+              {positionNote && (
+                <p role="status" className="text-sm text-muted">
+                  {positionNote}
+                </p>
+              )}
+              {!query && (
+                <div id="search-map-panel" hidden={!mapOpen}>
+                  {mapOpen && searchMap}
+                </div>
+              )}
+            </div>
+
+            <fieldset className="search-period">
+              <legend className="sr-only">Thời gian thuê (giờ Việt Nam)</legend>
+              <div className="search-time">
+                <label className="search-field-label">
+                  Giờ nhận
+                  <input
+                    type="time"
+                    name="startTime"
+                    defaultValue={vietnamTime(startDay)}
+                    required={showTicket}
+                  />
+                </label>
+                <RentalDateField
+                  label="Ngày nhận xe"
+                  date={startDay}
+                  onChange={setStartDay}
+                />
+              </div>
+              <div className="search-time">
+                <label className="search-field-label">
+                  Giờ trả
+                  <input
+                    type="time"
+                    name="endTime"
+                    defaultValue={vietnamTime(endDay)}
+                    required={showTicket}
+                  />
+                </label>
+                <RentalDateField
+                  label="Ngày trả xe"
+                  date={endDay}
+                  onChange={setEndDay}
+                />
+              </div>
+            </fieldset>
+
+            <div className="search-action">
+              <span>
+                <SearchIcon name="clock" size={16} /> Giờ Việt Nam
+              </span>
+              <button type="submit" className="ui-button ui-button-primary">
+                <SearchIcon name="search" /> Tìm xe
+              </button>
+            </div>
+          </div>
         </div>
-        {positionNote && (
-          <p role="status" className="mb-3 text-sm text-muted">
-            {positionNote}
+        <SearchFilters initial={initial} showSubmit={!showTicket} />
+        {error && (
+          <p role="alert" className="portal-error mt-3">
+            {error}
           </p>
         )}
-        <SearchMap
-          position={position}
-          branches={branches}
-          onPosition={changePosition}
-        />
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <fieldset className="min-w-0">
-          <legend className="mb-3 text-lg font-bold">
-            Thời gian thuê{" "}
-            <span className="text-sm font-normal text-muted">
-              (giờ Việt Nam)
-            </span>
-          </legend>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,8rem)]">
-            <RentalDateField
-              label="Ngày nhận xe"
-              date={startDay}
-              onChange={setStartDay}
-            />
-            <label className="ui-field">
-              Giờ nhận
-              <input
-                type="time"
-                name="startTime"
-                defaultValue={vietnamTime(startDay)}
-                required
-              />
-            </label>
-            <RentalDateField
-              label="Ngày trả xe"
-              date={endDay}
-              onChange={setEndDay}
-            />
-            <label className="ui-field">
-              Giờ trả
-              <input
-                type="time"
-                name="endTime"
-                defaultValue={vietnamTime(endDay)}
-                required
-              />
-            </label>
-          </div>
-        </fieldset>
-        <fieldset className="min-w-0">
-          <legend className="mb-3 text-lg font-bold">Hình thức thuê</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SearchSelect
-              label="Gói thuê"
-              name="rentalType"
-              options={{ DAILY: "Theo ngày", HOURLY: "Theo giờ" }}
-              value={initial.get("rentalType") ?? "DAILY"}
-            />
-            <label className="ui-field">
-              Bán kính (km)
-              <input
-                type="number"
-                name="radiusKm"
-                step="any"
-                placeholder="Mặc định"
-                defaultValue={initial.get("radiusKm") ?? ""}
-              />
-            </label>
-          </div>
-          <p className="mt-3 text-sm text-muted">
-            Tự lái · Nhận và trả tại chi nhánh.
-          </p>
-        </fieldset>
-      </div>
-
-      <fieldset className="min-w-0 border-t border-line pt-4">
-        <legend className="sr-only">Bộ lọc</legend>
-        <div className="grid items-end gap-3 rounded-xl bg-soft p-3 sm:grid-cols-2">
-          <SearchSelect
-            label="Nhiên liệu"
-            name="fuelType"
-            options={{ "": "Tất cả", ...fuelLabels }}
-            value={initial.get("fuelType") ?? ""}
-          />
-          <label className="flex min-h-11 items-center gap-2 font-semibold">
-            <input
-              className="size-4 accent-accent"
-              name="collateralFree"
-              type="checkbox"
-              value="true"
-              defaultChecked={initial.get("collateralFree") === "true"}
-            />
-            Chỉ xe miễn thế chấp
-          </label>
+      </form>
+      {query && (
+        <div className="search-results-grid">
+          <section aria-labelledby="search-list-title" className="min-w-0">
+            <h2 id="search-list-title" className="sr-only">
+              Danh sách xe
+            </h2>
+            {children}
+          </section>
+          <aside
+            id="search-map-panel"
+            ref={resultsMap}
+            tabIndex={-1}
+            className="search-result-map"
+          >
+            <h2>Bản đồ chi nhánh</h2>
+            {searchMap}
+          </aside>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="ui-field">
-            Số chỗ
-            <select name="seats" defaultValue={initial.get("seats") ?? ""}>
-              <option value="">Tất cả</option>
-              {seatOptions.map((seats) => (
-                <option key={seats} value={seats}>
-                  {seats} chỗ
-                </option>
-              ))}
-            </select>
-          </label>
-          <SearchSelect
-            label="Hộp số"
-            name="transmission"
-            options={{ "": "Tất cả", ...transmissionLabels }}
-            value={initial.get("transmission") ?? ""}
-          />
-          <label className="ui-field">
-            Hãng xe
-            <input name="make" defaultValue={initial.get("make") ?? ""} />
-          </label>
-          <label className="ui-field">
-            Dòng xe
-            <input name="model" defaultValue={initial.get("model") ?? ""} />
-          </label>
-          <label className="ui-field">
-            Tiền thuê từ (₫)
-            <input
-              name="minRentalAmount"
-              type="number"
-              defaultValue={initial.get("minRentalAmount") ?? ""}
-            />
-          </label>
-          <label className="ui-field">
-            Tiền thuê đến (₫)
-            <input
-              name="maxRentalAmount"
-              type="number"
-              defaultValue={initial.get("maxRentalAmount") ?? ""}
-            />
-          </label>
-          <SearchSelect
-            label="Sắp xếp"
-            name="sort"
-            options={{ NEAREST: "Gần nhất", PRICE_ASC: "Giá thấp đến cao" }}
-            value={initial.get("sort") ?? "NEAREST"}
-          />
-        </div>
-      </fieldset>
-      {error && (
-        <p role="alert" className="portal-error">
-          {error}
-        </p>
       )}
-      <button
-        type="submit"
-        className="ui-button ui-button-primary w-full sm:w-auto sm:justify-self-end"
-      >
-        Tìm xe
-      </button>
-    </form>
+    </>
   );
 }

@@ -121,6 +121,15 @@ export function vietnamTime(date: Date | undefined) {
     .join(":");
 }
 
+/** Nhãn ngắn của một ngày đã được đọc theo múi giờ Việt Nam. */
+export function vietnamDateLabel(date: Date) {
+  const weekDay = date.getDay();
+  const weekday = weekDay === 0 ? "CN" : `T${weekDay + 1}`;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${weekday} ${day}/${month}`;
+}
+
 /** Lấy các thành phần ngày theo lịch Việt Nam rồi gửi thời điểm UTC cho server. */
 export function vietnamDateTimeToIso(date: Date, time: string) {
   const [hours, minutes] = time.split(":").map(Number);

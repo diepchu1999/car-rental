@@ -256,6 +256,12 @@ Hai họ chữ, cả hai đủ dấu tiếng Việt:
   | Ô giờ | 38px |
   | Nút phóng bản đồ | 35px |
 
+  - **Tính là thứ bấm được:** nút, liên kết đứng riêng, chip, ô nhập, ô ngày, ghim bản đồ (bấm để mở thông tin).
+  - **Ngoại lệ — liên kết nằm trong câu chữ** (thêm 12/12/2026): giữ theo cỡ dòng chữ, không nâng lên 44px.
+    Ví dụ: "OpenStreetMap" trong dòng ghi nguồn bản đồ, một liên kết giữa câu thông báo. Theo WCAG 2.5.8, trường
+    hợp liên kết inline. Nâng chúng lên 44px thì dòng chữ bị giãn, khó đọc.
+  - Liên kết đứng riêng một dòng (ví dụ "Đăng ký tài khoản ngân hàng") **không** thuộc ngoại lệ.
+
 ### 9.5 Thành phần
 | Thành phần | Quy ước |
 |---|---|
@@ -298,12 +304,28 @@ Hai họ chữ, cả hai đủ dấu tiếng Việt:
   - `srcset` hai bản WebP: 1500px cho máy tính, 800px cho điện thoại.
   - **Mỗi bản ≤ 250 KB.** Bản HTML: 223 KB và 84 KB.
 - **File:**
-  - Bản gốc ở `car-rental-docs/brand/`.
-  - Bản dùng trong app ở `customer-web/src/assets/`, có ghi chú nguồn đặt cạnh.
-  - Đổi ảnh thì chỉ thay file.
+  - Bản gốc: `car-rental-docs/brand/pho-viet-goc.png`.
+  - Bản dùng trong app: `customer-web/src/assets/pho-viet.webp` và `pho-viet-nho.webp`.
+  - Ghi chú nguồn đặt cạnh: `customer-web/src/assets/pho-viet.source.md`.
+  - Đổi ảnh thì chỉ thay file và ghi chú nguồn.
 
-⚠️ **Nguồn ảnh chưa được ghi** (review bản HTML 11/12/2026). Phải có tác giả hoặc công cụ tạo ảnh, đường dẫn gốc
-và giấy phép dùng thương mại **trước khi ảnh vào repo**. Thiếu nguồn thì không commit.
+**Nguồn ảnh — Tech Owner duyệt 12/12/2026:**
+- **Ảnh do AI tạo:** OpenAI ImageGen, tạo qua Codex ngày 11/12/2026.
+- **Bản gốc:** PNG 1536×1024, SHA-256 `66c613c8358bc13d95943af3cbe243b958da940f5673081cf35a088d9c6bedb7`.
+- **Nội dung:** không có logo hãng xe, biển số hay người.
+- **Quyền dùng:**
+  - Điều khoản sử dụng của OpenAI, mục Content, chuyển quyền đối với đầu ra cho người dùng, trong phạm vi pháp luật cho phép.
+  - Quyền thuộc tài khoản Codex của Tech Owner, không phải của công ty.
+  - Ảnh do AI tạo thường **không được bảo hộ bản quyền**. AresOto dùng được, nhưng không cấm được người khác dùng lại.
+- **Ghi chú nguồn** gồm:
+  - công cụ và ngày tạo;
+  - câu lệnh đã dùng để tạo ảnh;
+  - SHA-256 của bản gốc;
+  - dòng "Ảnh do AI tạo".
+  - Không ghi đường dẫn trên máy cá nhân, vì người khác không kiểm được.
+
+**Ảnh mới sau này** cũng phải có nguồn trước khi vào repo: tác giả hoặc công cụ tạo ảnh, nơi lấy và giấy phép
+dùng thương mại. Thiếu nguồn thì không commit.
 
 ### 9.8 Chiều sâu và chuyển động
 Chiều sâu chỉ đến từ **hai bậc bóng màu petrol đậm**, không dùng đen thuần. Hướng này không có kính mờ, quầng sáng,

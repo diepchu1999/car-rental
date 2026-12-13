@@ -70,7 +70,7 @@ describe("Khung app khách", () => {
   it("mở trang tìm xe công khai và giữ bộ tìm kiếm trên URL", async () => {
     open("/?latitude=10.76&longitude=106.66&rentalType=DAILY");
     const { fetch } = showApp(async () => false);
-    await screen.findByRole("heading", { name: "Tìm xe" });
+    await screen.findByRole("heading", { level: 1, name: "Tìm xe tự lái" });
     expect(window.location.search).toBe(
       "?latitude=10.76&longitude=106.66&rentalType=DAILY",
     );
@@ -179,7 +179,7 @@ describe("Khung app khách", () => {
     window.sessionStorage.setItem(returnKey, target);
     open("/auth/callback?code=test-only&state=pending");
     showApp(async () => true);
-    await screen.findByRole("heading", { name: "Tìm xe" });
+    await screen.findByRole("heading", { level: 1, name: "Tìm xe tự lái" });
     expect(window.location.pathname + window.location.search).toBe("/");
     expect(window.sessionStorage.getItem(returnKey)).toBeNull();
   });

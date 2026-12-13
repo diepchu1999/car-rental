@@ -1,11 +1,10 @@
 import { Link } from "react-router";
+import { VehiclePhoto } from "../../../shared/components/VehiclePhoto";
 import { fuelLabels, transmissionLabels } from "../types";
 import type { SearchVehicle } from "../types";
+import "./SearchResults.css";
 
-const money = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-});
+const money = new Intl.NumberFormat("vi-VN");
 const distance = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 function formatDistance(meters: number) {
@@ -23,13 +22,18 @@ export function SearchResults({
 }) {
   if (vehicles.length === 0) {
     return (
-      <p className="ui-card">
-        Chưa tìm thấy xe phù hợp. Bạn có thể đổi vị trí, thời gian hoặc bộ lọc.
-      </p>
+      <div className="ui-card" role="status">
+        <p className="font-display text-2xl leading-tight font-semibold">
+          Chưa tìm thấy xe phù hợp
+        </p>
+        <p className="mt-2 text-muted">
+          Bạn có thể đổi vị trí, thời gian hoặc bộ lọc.
+        </p>
+      </div>
     );
   }
   return (
-    <ul className="grid gap-4 md:grid-cols-2">
+    <ul className="search-result-list">
       {vehicles.map((vehicle, index) => {
         const name =
           [vehicle.make, vehicle.model].filter(Boolean).join(" ") ||
@@ -48,58 +52,76 @@ export function SearchResults({
                 vehicle.transmission as keyof typeof transmissionLabels
               ]
             : undefined;
+        const attributes = [
+          vehicle.seats === undefined ? undefined : `${vehicle.seats} chỗ`,
+          transmission,
+          fuel,
+        ].filter(Boolean);
         return (
-          <li
-            key={vehicle.code ?? index}
-            className="ui-card flex min-w-0 flex-col gap-4 sm:p-6"
-          >
-            <div>
-              <h3 className="text-xl font-bold wrap-anywhere">{name}</h3>
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
-                {vehicle.seats !== undefined && (
-                  <span>{vehicle.seats} chỗ</span>
-                )}
-                {transmission && <span>{transmission}</span>}
-                {fuel && <span>{fuel}</span>}
-                {vehicle.collateralFree === true && (
-                  <span className="rounded bg-soft px-2 font-semibold text-accent">
-                    Miễn thế chấp
-                  </span>
-                )}
-              </div>
+          <li key={vehicle.code ?? index} className="search-result">
+            <div className="search-result__photo">
+              <VehiclePhoto alt={name} />
             </div>
-            {vehicle.branch && (
-              <div className="border-t border-line pt-3 text-sm wrap-anywhere">
-                <p className="font-semibold">{vehicle.branch.name}</p>
-                <p className="text-muted">{vehicle.branch.address}</p>
-                {vehicle.distanceMeters !== undefined && (
-                  <p className="mt-1 text-muted">
-                    Cách điểm tìm xe {formatDistance(vehicle.distanceMeters)}
-                  </p>
+            <div className="search-result__details">
+              <h3 className="text-2xl leading-tight font-semibold">{name}</h3>
+              {attributes.length > 0 && (
+                <p className="mt-1 text-sm text-muted">
+                  {attributes.join(" · ")}
+                </p>
+              )}
+              {vehicle.collateralFree === true && (
+                <p className="mt-2 w-fit rounded-md bg-ok-bg px-2 py-1 text-xs font-semibold text-ok-ink">
+                  Miễn thế chấp
+                </p>
+              )}
+              {vehicle.branch && (
+                <div className="mt-2 text-sm">
+                  <p className="font-semibold">{vehicle.branch.name}</p>
+                  <p className="text-muted">{vehicle.branch.address}</p>
+                  {vehicle.distanceMeters !== undefined && (
+                    <p className="mt-1 text-muted">
+                      Cách điểm tìm xe {formatDistance(vehicle.distanceMeters)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            {(vehicle.rentalAmount !== undefined || vehicle.code) && (
+              <div className="search-result__rate">
+                {vehicle.rentalAmount !== undefined && (
+                  <div>
+                    <p className="font-display text-[1.75rem] leading-none font-semibold text-accent tabular-nums">
+                      {money.format(vehicle.rentalAmount)}đ
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Tiền thuê cả kỳ · chưa gồm bảo hiểm
+                    </p>
+                  </div>
+                )}
+                {vehicle.code && (
+                  <Link
+                    to={`/bao-gia?${params}`}
+                    className="search-result__quote"
+                    aria-label={`Xem giá ${name}`}
+                  >
+                    Xem giá
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M5 12h14m-7-7 7 7-7 7" />
+                    </svg>
+                  </Link>
                 )}
               </div>
             )}
-            <div className="mt-auto flex flex-wrap items-end justify-between gap-3">
-              {vehicle.rentalAmount !== undefined && (
-                <div>
-                  <p className="text-2xl font-bold tabular-nums">
-                    {money.format(vehicle.rentalAmount)}
-                  </p>
-                  <p className="text-xs text-muted">
-                    Tiền thuê cả kỳ · chưa gồm bảo hiểm
-                  </p>
-                </div>
-              )}
-              {vehicle.code && (
-                <Link
-                  to={`/bao-gia?${params}`}
-                  className="ui-button ui-button-primary"
-                  aria-label={`Xem giá ${name}`}
-                >
-                  Xem giá
-                </Link>
-              )}
-            </div>
           </li>
         );
       })}

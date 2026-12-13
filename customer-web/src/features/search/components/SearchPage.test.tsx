@@ -10,9 +10,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import L from "leaflet";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readVietnamDate, vietnamDateTimeToIso } from "../search-criteria";
+import {
+  readVietnamDate,
+  vietnamDateLabel,
+  vietnamDateTimeToIso,
+} from "../search-criteria";
 import { SearchPage } from "./SearchPage";
 
 const searchPath =
@@ -80,12 +85,26 @@ afterEach(() => {
 });
 
 describe("Tìm xe công khai", () => {
+  it("chỉ dùng ảnh bìa đã duyệt trên trang đầu với hai kích thước", () => {
+    renderSearch("/");
+    const cover = screen.getByRole("img", {
+      name: "Ô tô trên một con phố Việt Nam",
+    });
+    expect(cover.getAttribute("srcset")).toMatch(
+      /pho-viet-nho\.webp 800w, .*pho-viet\.webp 1500w/,
+    );
+    expect(cover.getAttribute("fetchpriority")).toBe("high");
+  });
+
   it("giữ tiêu chí trên URL, gửi công khai, hiện tiền thuê, chi nhánh và đường dẫn xem giá", async () => {
     const { request, token } = renderSearch(
       searchPath + "&fuelType=PETROL&collateralFree=true",
     );
     const vehicle = await screen.findByRole("heading", { name: "Toyota Vios" });
     expect(vehicle).toBeTruthy();
+    expect(
+      screen.queryByRole("img", { name: "Ô tô trên một con phố Việt Nam" }),
+    ).toBeNull();
     expect(screen.getByText(/2\.200\.000/)).toBeTruthy();
     expect(screen.getByText(/chưa gồm bảo hiểm/)).toBeTruthy();
     expect(screen.getByText("Miễn thế chấp")).toBeTruthy();
@@ -137,13 +156,19 @@ describe("Tìm xe công khai", () => {
     expect(continuation.toString()).toBe(
       request(0).url.searchParams.toString(),
     );
-    fireEvent.change(screen.getByLabelText("Nhiên liệu"), {
-      target: { value: "ELECTRIC" },
-    });
+    fireEvent.click(screen.getByText("Bộ lọc", { selector: "summary" }));
+    const fuelChip = screen.getByRole("button", { name: "Xe điện" });
+    fireEvent.click(fuelChip);
+    const fuelSelect = screen.getByLabelText<HTMLSelectElement>("Nhiên liệu");
+    expect(fuelSelect.value).toBe("ELECTRIC");
+    expect(fuelChip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(fuelSelect, { target: { value: "PETROL" } });
+    expect(fuelChip.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(fuelChip);
     fireEvent.change(screen.getByLabelText("Bán kính (km)"), {
       target: { value: "12.5" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Tìm xe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng bộ lọc" }));
     await screen.findByText(/Chưa tìm thấy xe phù hợp/);
     const changed = request(2).url.searchParams;
     expect(changed.get("fuelType")).toBe("ELECTRIC");
@@ -189,7 +214,7 @@ describe("Tìm xe công khai", () => {
     const { fetch } = renderSearch("/");
     expect(getCurrentPosition).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("button", { name: "Dùng vị trí của tôi" }),
+      screen.getByRole("button", { name: "Dùng vị trí hiện tại" }),
     );
     await screen.findByText(/Không lấy được vị trí/);
     fireEvent.click(screen.getByRole("button", { name: "Ghim tâm bản đồ" }));
@@ -209,8 +234,34 @@ describe("Tìm xe công khai", () => {
     expect.soft(early?.getDate()).toBe(18);
     expect.soft(early?.getHours()).toBe(0);
     if (!early) throw new Error("Thiếu ngày giờ hợp lệ.");
+    expect(vietnamDateLabel(early)).toBe("T6 18/12");
     expect(vietnamDateTimeToIso(early, "06:30")).toBe(
       "2026-12-17T23:30:00.000Z",
+    );
+  });
+
+  it("tắt chuyển động Leaflet khi chọn điểm trong chế độ giảm chuyển động", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const setView = vi.spyOn(L.Map.prototype, "setView");
+    renderSearch("/");
+    fireEvent.click(screen.getByRole("button", { name: "Chọn trên bản đồ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ghim tâm bản đồ" }));
+    expect(setView).toHaveBeenCalledWith(
+      expect.any(Array),
+      12,
+      expect.objectContaining({ animate: false }),
+    );
+    expect(setView.mock.contexts[0]).toHaveProperty(
+      "options",
+      expect.objectContaining({
+        zoomAnimation: false,
+        fadeAnimation: false,
+        markerZoomAnimation: false,
+      }),
     );
   });
 });
