@@ -53,9 +53,11 @@ function FilterSelect({
 export function SearchFilters({
   initial,
   showSubmit,
+  invalidField,
 }: {
   initial: URLSearchParams;
   showSubmit: boolean;
+  invalidField?: string;
 }) {
   const [filters, setFilters] = useState({
     seats: initial.get("seats") ?? "",
@@ -141,9 +143,11 @@ export function SearchFilters({
             <label className="ui-field">
               Bán kính (km)
               <input
+                id="radiusKm"
                 name="radiusKm"
                 type="number"
                 step="any"
+                aria-invalid={invalidField === "radiusKm" || undefined}
                 placeholder="Mặc định"
                 defaultValue={initial.get("radiusKm") ?? ""}
               />
@@ -151,16 +155,20 @@ export function SearchFilters({
             <label className="ui-field">
               Tiền thuê từ (đ)
               <input
+                id="minRentalAmount"
                 name="minRentalAmount"
                 type="number"
+                aria-invalid={invalidField === "minRentalAmount" || undefined}
                 defaultValue={initial.get("minRentalAmount") ?? ""}
               />
             </label>
             <label className="ui-field">
               Tiền thuê đến (đ)
               <input
+                id="maxRentalAmount"
                 name="maxRentalAmount"
                 type="number"
+                aria-invalid={invalidField === "maxRentalAmount" || undefined}
                 defaultValue={initial.get("maxRentalAmount") ?? ""}
               />
             </label>

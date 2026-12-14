@@ -1,7 +1,6 @@
 import { ApiClientError } from "@car-rental/web-shared";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import type { Booking } from "../api/customer-bookings";
 import { depositWasDeclared } from "../booking-status";
 import { DepositTransferDetails } from "./DepositTransferDetails";
@@ -109,23 +108,13 @@ export function PendingBookingPanel({
         )}
       </div>
       {declared && (
-        <p className="font-semibold text-accent">
-          Đã báo chuyển cọc. Đang chờ kế toán đối chiếu.
-        </p>
+        <p className="font-semibold text-accent">Đang chờ kế toán đối chiếu.</p>
       )}
       {transfer && <DepositTransferDetails transfer={transfer} />}
       {booking.depositTransfer === null && (
         <p className="text-muted">
           Đơn này chưa có thông tin chuyển khoản cọc.
         </p>
-      )}
-      {failure === "BANK_ACCOUNT_REQUIRED" && (
-        <Link
-          to="/tai-khoan-ngan-hang"
-          className="ui-button justify-self-start"
-        >
-          Đăng ký tài khoản ngân hàng
-        </Link>
       )}
       <div className="flex flex-wrap gap-3">
         {transfer && !declared && booking.depositStatus === "PENDING" && (

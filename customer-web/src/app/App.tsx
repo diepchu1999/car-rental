@@ -1,4 +1,4 @@
-import { ErrorPanel, useWebSession } from "@car-rental/web-shared";
+import { useWebSession } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
@@ -19,6 +19,7 @@ import { QuotePage } from "../features/booking/components/QuotePage";
 import { DocumentsPage } from "../features/documents/components/DocumentsPage";
 import { SearchPage } from "../features/search/components/SearchPage";
 import { takeReturnPath, withReturnPath } from "../lib/return-path";
+import { ErrorNotification } from "../shared/components/Notification";
 import { AppHeader } from "./AppHeader";
 
 const privatePageTitles = [
@@ -112,11 +113,7 @@ export function App({ services }: { services: WebServices }) {
       </a>
       <AppHeader signedIn={signedIn} />
       <main id="noi-dung" className="app-main" tabIndex={-1}>
-        {session.error !== null && (
-          <div className="mx-auto mb-5 max-w-xl">
-            <ErrorPanel error={session.error} />
-          </div>
-        )}
+        {session.error !== null && <ErrorNotification error={session.error} />}
         <Routes>
           <Route index element={<SearchPage api={services.api} />} />
           <Route

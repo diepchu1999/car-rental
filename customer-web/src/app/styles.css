@@ -165,12 +165,3 @@
     }
   }
 }
-
-/* CSS dùng chung của ErrorPanel nằm ngoài layer. Giới hạn ghi đè ở app khách. */
-html.customer-web .portal-error {
-  @apply border-danger bg-danger-bg text-danger;
-}
-
-html.customer-web .portal-error-reference {
-  @apply text-danger;
-}

@@ -12,12 +12,16 @@ const calendarDayLabel = new Intl.DateTimeFormat("vi-VN", {
 });
 
 export function RentalDateField({
+  id,
   label,
   date,
+  invalid,
   onChange,
 }: {
+  id: string;
   label: string;
   date: Date | undefined;
+  invalid: boolean;
   onChange: (date: Date) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -26,8 +30,10 @@ export function RentalDateField({
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <button
+          id={id}
           type="button"
           className="search-date-trigger"
+          aria-invalid={invalid || undefined}
           aria-label={
             label + ": " + (date ? calendarDayLabel.format(date) : "Chọn ngày")
           }

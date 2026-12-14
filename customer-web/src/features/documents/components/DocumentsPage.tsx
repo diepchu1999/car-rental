@@ -1,6 +1,7 @@
 import type { WebServices } from "@car-rental/web-shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
 import { documentsKey, listDocuments } from "../api/customer-documents";
 import { rejectionMessage } from "../rejection-guidance";
@@ -132,14 +133,7 @@ export function DocumentsPage({
         )}
       </div>
       {documents.isPending && <p role="status">Đang tải trạng thái giấy tờ…</p>}
-      {notice && (
-        <p
-          role="status"
-          className="rounded-xl bg-soft p-3 font-semibold text-accent"
-        >
-          {notice}
-        </p>
-      )}
+      {notice && <NoticeNotification message={notice} tone="success" />}
       {documents.isError && (
         <PrivateApiError
           error={documents.error}

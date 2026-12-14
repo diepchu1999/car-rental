@@ -63,7 +63,7 @@ function renderSearch(
     origin: "http://localhost:5173",
     fetch,
   });
-  render(
+  const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <SearchPage api={api} />
@@ -75,7 +75,7 @@ function renderSearch(
     if (!(request instanceof Request)) throw new Error("Thiếu request tìm xe.");
     return { url: new URL(request.url), headers: request.headers };
   }
-  return { fetch, token, request };
+  return { container, fetch, token, request };
 }
 
 afterEach(() => {
@@ -177,21 +177,24 @@ describe("Tìm xe công khai", () => {
     expect(screen.queryByRole("heading", { name: "Toyota Vios" })).toBeNull();
   });
 
-  it("hiện lỗi khoảng thuê bằng tiếng Việt từ backend", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
-      Response.json(
-        {
-          success: false,
-          data: null,
-          error: { code: "RENTAL_DURATION_TOO_SHORT" },
-        },
-        {
-          status: 422,
-          headers: { "X-Request-Id": "search-request-01" },
-        },
-      ),
-    );
-    const { request } = renderSearch(
+  it("hiện popup lỗi khoảng thuê với mã truy vết và cho thử lại", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementationOnce(async () =>
+        Response.json(
+          {
+            success: false,
+            data: null,
+            error: { code: "RENTAL_DURATION_TOO_SHORT" },
+          },
+          {
+            status: 422,
+            headers: { "X-Request-Id": "search-request-01" },
+          },
+        ),
+      )
+      .mockImplementationOnce(async () => page([car]));
+    const { container, request } = renderSearch(
       searchPath.replace("DAILY", "HOURLY").replace("T09%3A", "T04%3A"),
       fetch,
     );
@@ -200,7 +203,64 @@ describe("Tìm xe công khai", () => {
       "Thời gian thuê ngắn hơn mức tối thiểu của gói.",
     );
     expect(alert.textContent).toContain("search-request-01");
+    expect(container.contains(alert)).toBe(false);
     expect(request(0).url.searchParams.get("rentalType")).toBe("HOURLY");
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("heading", { name: "Toyota Vios" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(request(1).url.searchParams.toString()).toBe(
+      request(0).url.searchParams.toString(),
+    );
+  });
+
+  it("hiện lại lỗi nhập liệu đã đóng và đưa focus về trường còn thiếu", () => {
+    const { container, fetch } = renderSearch("/");
+    const find = screen.getByRole("button", { name: "Tìm xe" });
+    fireEvent.click(find);
+
+    const alert = screen.getByRole("alert");
+    const map = screen.getByRole("button", { name: "Chọn trên bản đồ" });
+    expect(alert.textContent).toBe("Hãy chọn vị trí tìm xe trên bản đồ.");
+    expect(container.contains(alert)).toBe(false);
+    expect(map.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(map);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(find);
+    expect(screen.getByRole("alert").textContent).toBe(alert.textContent);
+    fireEvent.click(map);
+    fireEvent.click(screen.getByRole("button", { name: "Ghim tâm bản đồ" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(find);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Hãy chọn đủ ngày và giờ nhận, trả xe.",
+    );
+    const startDay = screen.getByRole("button", { name: /Ngày nhận xe/ });
+    expect(startDay.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(startDay);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("đưa lỗi nhập giá ở bộ lọc lên popup và giữ ràng buộc của ô số", async () => {
+    const { fetch } = renderSearch(searchPath);
+    await screen.findByRole("heading", { name: "Toyota Vios" });
+    const filters = screen.getByText("Bộ lọc", { selector: "summary" });
+    fireEvent.click(filters);
+    const price = screen.getByRole("spinbutton", { name: "Tiền thuê từ (đ)" });
+    fireEvent.change(price, { target: { value: "100.5" } });
+    fireEvent.click(filters);
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng bộ lọc" }));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Hãy nhập số hợp lệ cho “Tiền thuê từ (đ)”.",
+    );
+    expect(price.getAttribute("aria-invalid")).toBe("true");
+    expect(filters.closest("details")?.open).toBe(true);
+    expect(document.activeElement).toBe(price);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fireEvent.change(price, { target: { value: "100" } });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("cho đặt ghim thủ công khi khách từ chối vị trí", async () => {
@@ -216,7 +276,9 @@ describe("Tìm xe công khai", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Dùng vị trí hiện tại" }),
     );
-    await screen.findByText(/Không lấy được vị trí/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /Không lấy được vị trí/,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Ghim tâm bản đồ" }));
     await waitFor(() =>
       expect(screen.getByTitle("Điểm tìm xe đã chọn")).toBeTruthy(),

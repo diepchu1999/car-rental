@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import type { DepositTransfer } from "../api/customer-bookings";
 import { formatMoney } from "./RentalSummary";
 
@@ -8,7 +9,10 @@ export function DepositTransferDetails({
 }: {
   transfer: DepositTransfer;
 }) {
-  const [feedback, setFeedback] = useState("");
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    tone: "error" | "success";
+  } | null>(null);
   const fields = [
     { label: "Ngân hàng", value: transfer.bankCode },
     { label: "Chủ tài khoản", value: transfer.accountHolder },
@@ -32,9 +36,15 @@ export function DepositTransferDetails({
   async function copyValue(label: string, value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setFeedback(`Đã sao chép ${label.toLowerCase()}.`);
+      setFeedback({
+        tone: "success",
+        message: `Đã sao chép ${label.toLowerCase()}.`,
+      });
     } catch {
-      setFeedback("Không sao chép được. Bạn có thể sao chép thủ công.");
+      setFeedback({
+        tone: "error",
+        message: "Không sao chép được. Bạn có thể sao chép thủ công.",
+      });
     }
   }
 
@@ -71,11 +81,7 @@ export function DepositTransferDetails({
           </div>
         ))}
       </dl>
-      {feedback && (
-        <p className="text-sm" role="status">
-          {feedback}
-        </p>
-      )}
+      {feedback && <NoticeNotification {...feedback} event={feedback} />}
     </section>
   );
 }

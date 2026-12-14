@@ -2,7 +2,9 @@ import type { WebServices } from "@car-rental/web-shared";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useFormAction } from "../../../lib/use-form-action";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
+import { useInputValidation } from "../../../shared/components/useInputValidation";
 import {
   DocumentTransferError,
   submitDocument,
@@ -26,11 +28,15 @@ export function DocumentForm({
   const [front, setFront] = useState<File | null>(null);
   const [back, setBack] = useState<File | null>(null);
   const action = useFormAction();
+  const validation = useInputValidation();
+  const transferError =
+    action.error instanceof DocumentTransferError ? action.error : null;
+  const notice = validation.issue ?? transferError;
   const isIdentityCard = type === "IDENTITY_CARD";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!front || !back) return;
+    if (!validation.check(event.currentTarget) || !front || !back) return;
     const data = new FormData(event.currentTarget);
     const fields = {
       documentType: type,
@@ -59,6 +65,7 @@ export function DocumentForm({
       className="mt-5 border-t border-line pt-5"
       onSubmit={submit}
       autoComplete="off"
+      noValidate
     >
       <fieldset disabled={action.working} className="grid min-w-0 gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -117,10 +124,12 @@ export function DocumentForm({
           <DocumentPhotoField label="Ảnh mặt trước" onSelect={setFront} />
           <DocumentPhotoField label="Ảnh mặt sau" onSelect={setBack} />
         </div>
-        {action.error instanceof DocumentTransferError ? (
-          <p className="portal-error" role="alert">
-            {action.error.message}
-          </p>
+        {notice ? (
+          <NoticeNotification
+            message={notice.message}
+            tone="error"
+            event={notice}
+          />
         ) : (
           action.error !== null && (
             <PrivateApiError error={action.error} onSignIn={onSignIn} />

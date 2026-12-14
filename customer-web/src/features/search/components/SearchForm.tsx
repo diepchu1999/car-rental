@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import homeCover from "../../../assets/pho-viet.webp";
 import homeCoverSmall from "../../../assets/pho-viet-nho.webp";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import {
   readMapPosition,
   readVietnamDate,
@@ -52,17 +53,34 @@ export function SearchForm({
   );
   const [editing, setEditing] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const resultsMap = useRef<HTMLElement>(null);
   const showTicket = !query || editing;
-  const [positionNote, setPositionNote] = useState("");
+  const [positionFailure, setPositionFailure] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{
+    message: string;
+    field: string;
+  } | null>(null);
   const locationRequest = useRef(0);
+
+  useLayoutEffect(() => {
+    if (!error) return;
+    const field = form.current?.querySelector<HTMLElement>(`#${error.field}`);
+    const details = field?.closest("details");
+    if (details) details.open = true;
+    field?.focus();
+  }, [error]);
+
+  function clearError(field: string) {
+    setError((previous) => (previous?.field === field ? null : previous));
+  }
 
   function changePosition(point: SearchPosition) {
     locationRequest.current += 1;
     setPosition(point);
-    setPositionNote("");
+    setPositionFailure(null);
+    clearError("search-location");
     setLocating(false);
   }
 
@@ -70,9 +88,8 @@ export function SearchForm({
     const request = ++locationRequest.current;
     const reportUnavailable = () => {
       if (request !== locationRequest.current) return;
-      setPositionNote(
-        "Không lấy được vị trí. Bạn vẫn có thể đặt ghim trên bản đồ.",
-      );
+      setPositionFailure(request);
+      clearError("search-location");
       setLocating(false);
       setMapOpen(true);
     };
@@ -81,7 +98,7 @@ export function SearchForm({
       return;
     }
     setLocating(true);
-    setPositionNote("");
+    setPositionFailure(null);
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       if (request === locationRequest.current) {
         changePosition({
@@ -95,17 +112,30 @@ export function SearchForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (position === null) {
-      setError("Hãy chọn vị trí tìm xe trên bản đồ.");
+      setPositionFailure(null);
+      setEditing(true);
+      setError({
+        message: "Hãy chọn vị trí tìm xe trên bản đồ.",
+        field: "search-location",
+      });
       return;
     }
     const fields = new FormData(event.currentTarget);
     const startTime = String(fields.get("startTime") ?? "");
     const endTime = String(fields.get("endTime") ?? "");
     if (!startDay || !endDay || !startTime || !endTime) {
-      setError("Hãy chọn đủ ngày và giờ nhận, trả xe.");
+      const missing = [
+        ["startDay", startDay],
+        ["startTime", startTime],
+        ["endDay", endDay],
+        ["endTime", endTime],
+      ] as const;
+      const field = missing.find(([, value]) => !value)?.[0] ?? "startDay";
+      setEditing(true);
+      setError({ message: "Hãy chọn đủ ngày và giờ nhận, trả xe.", field });
       return;
     }
-    setError("");
+    setError(null);
     fields.delete("startTime");
     fields.delete("endTime");
     const params = new URLSearchParams({
@@ -125,6 +155,22 @@ export function SearchForm({
     onSearch(params);
   }
 
+  function handleInvalid(event: FormEvent<HTMLFormElement>) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    // The browser fires an invalid event for each failing control in form order.
+    if (event.currentTarget.querySelector("input:invalid") !== input) return;
+    const label = input.labels?.[0]?.textContent?.trim();
+    const valueType = input.type === "time" ? "giờ" : "số";
+    setError({
+      field: input.id,
+      message: label
+        ? `Hãy nhập ${valueType} hợp lệ cho “${label}”.`
+        : `Hãy nhập ${valueType} hợp lệ.`,
+    });
+  }
+
   const searchMap = (
     <SearchMap
       position={position}
@@ -135,7 +181,31 @@ export function SearchForm({
 
   return (
     <>
-      <form className="search-form" onSubmit={submit}>
+      {positionFailure !== null && (
+        <NoticeNotification
+          tone="error"
+          message="Không lấy được vị trí. Bạn vẫn có thể đặt ghim trên bản đồ."
+          event={positionFailure}
+        />
+      )}
+      {error && (
+        <NoticeNotification
+          tone="error"
+          message={error.message}
+          event={error}
+        />
+      )}
+      <form
+        ref={form}
+        className="search-form"
+        onInvalid={handleInvalid}
+        onChange={({ target }) => {
+          if (target instanceof HTMLInputElement && target.validity.valid) {
+            clearError(target.id);
+          }
+        }}
+        onSubmit={submit}
+      >
         {query && (
           <>
             <div className="search-results-heading">
@@ -235,6 +305,8 @@ export function SearchForm({
                 <button
                   type="button"
                   className="search-location-button"
+                  id="search-location"
+                  aria-invalid={error?.field === "search-location" || undefined}
                   aria-expanded={query ? undefined : mapOpen}
                   aria-controls="search-map-panel"
                   onClick={() =>
@@ -245,11 +317,6 @@ export function SearchForm({
                   {mapOpen && !query ? "Ẩn bản đồ" : "Chọn trên bản đồ"}
                 </button>
               </div>
-              {positionNote && (
-                <p role="status" className="text-sm text-muted">
-                  {positionNote}
-                </p>
-              )}
               {!query && (
                 <div id="search-map-panel" hidden={!mapOpen}>
                   {mapOpen && searchMap}
@@ -263,32 +330,46 @@ export function SearchForm({
                 <label className="search-field-label">
                   Giờ nhận
                   <input
+                    id="startTime"
                     type="time"
                     name="startTime"
                     defaultValue={vietnamTime(startDay)}
-                    required={showTicket}
+                    aria-required={showTicket}
+                    aria-invalid={error?.field === "startTime" || undefined}
                   />
                 </label>
                 <RentalDateField
+                  id="startDay"
                   label="Ngày nhận xe"
                   date={startDay}
-                  onChange={setStartDay}
+                  invalid={error?.field === "startDay"}
+                  onChange={(day) => {
+                    setStartDay(day);
+                    clearError("startDay");
+                  }}
                 />
               </div>
               <div className="search-time">
                 <label className="search-field-label">
                   Giờ trả
                   <input
+                    id="endTime"
                     type="time"
                     name="endTime"
                     defaultValue={vietnamTime(endDay)}
-                    required={showTicket}
+                    aria-required={showTicket}
+                    aria-invalid={error?.field === "endTime" || undefined}
                   />
                 </label>
                 <RentalDateField
+                  id="endDay"
                   label="Ngày trả xe"
                   date={endDay}
-                  onChange={setEndDay}
+                  invalid={error?.field === "endDay"}
+                  onChange={(day) => {
+                    setEndDay(day);
+                    clearError("endDay");
+                  }}
                 />
               </div>
             </fieldset>
@@ -303,12 +384,11 @@ export function SearchForm({
             </div>
           </div>
         </div>
-        <SearchFilters initial={initial} showSubmit={!showTicket} />
-        {error && (
-          <p role="alert" className="portal-error mt-3">
-            {error}
-          </p>
-        )}
+        <SearchFilters
+          initial={initial}
+          showSubmit={!showTicket}
+          invalidField={error?.field}
+        />
       </form>
       {query && (
         <div className="search-results-grid">

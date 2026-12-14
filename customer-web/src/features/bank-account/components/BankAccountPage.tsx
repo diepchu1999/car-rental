@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useFormAction } from "../../../lib/use-form-action";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
+import { useInputValidation } from "../../../shared/components/useInputValidation";
 import {
   bankAccountKey,
   readBankAccount,
@@ -33,9 +35,11 @@ function BankAccountForm({
   onCancel: () => void;
 }) {
   const action = useFormAction();
+  const validation = useInputValidation();
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validation.check(event.currentTarget)) return;
     const fields = new FormData(event.currentTarget);
     const input = {
       bankCode: String(fields.get("bankCode") ?? ""),
@@ -46,7 +50,7 @@ function BankAccountForm({
   }
 
   return (
-    <form onSubmit={save} autoComplete="off">
+    <form onSubmit={save} autoComplete="off" noValidate>
       <fieldset disabled={action.working} className="grid min-w-0 gap-4">
         {fieldNames.map((key) => (
           <label className="ui-field" key={key}>
@@ -60,8 +64,16 @@ function BankAccountForm({
             />
           </label>
         ))}
-        {action.error !== null && (
-          <PrivateApiError error={action.error} onSignIn={onSignIn} />
+        {validation.issue ? (
+          <NoticeNotification
+            message={validation.issue.message}
+            tone="error"
+            event={validation.issue}
+          />
+        ) : (
+          action.error !== null && (
+            <PrivateApiError error={action.error} onSignIn={onSignIn} />
+          )
         )}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="ui-button ui-button-primary">
@@ -119,9 +131,10 @@ export function BankAccountPage({
           <p role="status">Đang tải tài khoản ngân hàng…</p>
         )}
         {saved && (
-          <p role="status" className="font-semibold text-accent">
-            Đã lưu tài khoản ngân hàng.
-          </p>
+          <NoticeNotification
+            message="Đã lưu tài khoản ngân hàng."
+            tone="success"
+          />
         )}
         {account.isError && (
           <PrivateApiError

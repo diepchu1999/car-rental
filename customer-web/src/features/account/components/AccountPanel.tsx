@@ -1,10 +1,7 @@
-import {
-  accountFields,
-  ApiClientError,
-  ErrorPanel,
-} from "@car-rental/web-shared";
+import { accountFields } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useQuery } from "@tanstack/react-query";
+import { PrivateApiError } from "../../../shared/components/PrivateApiError";
 import { currentAccountQuery } from "../api/current-account";
 
 export function AccountPanel({
@@ -17,9 +14,6 @@ export function AccountPanel({
   onSignIn: () => void;
 }) {
   const account = useQuery(currentAccountQuery(api));
-  const needsSignIn =
-    account.error instanceof ApiClientError &&
-    account.error.code === "UNAUTHENTICATED";
 
   return (
     <section
@@ -40,17 +34,11 @@ export function AccountPanel({
         </p>
       )}
       {account.isError && (
-        <div className="mt-5">
-          <ErrorPanel error={account.error}>
-            <button
-              className="ui-button"
-              type="button"
-              onClick={needsSignIn ? onSignIn : () => void account.refetch()}
-            >
-              {needsSignIn ? "Đăng nhập lại" : "Thử lại"}
-            </button>
-          </ErrorPanel>
-        </div>
+        <PrivateApiError
+          error={account.error}
+          onSignIn={onSignIn}
+          onRetry={() => void account.refetch()}
+        />
       )}
       {account.isSuccess && (
         <dl className="mt-6 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">

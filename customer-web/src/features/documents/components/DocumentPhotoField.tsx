@@ -1,5 +1,5 @@
-import { ErrorPanel } from "@car-rental/web-shared";
 import { useEffect, useState } from "react";
+import { ErrorNotification } from "../../../shared/components/Notification";
 import { acceptedDocumentImages, imageContentType } from "../document-image";
 
 function PhotoPreview({
@@ -65,6 +65,7 @@ export function DocumentPhotoField({
           type="file"
           accept={acceptedDocumentImages}
           required
+          aria-invalid={error !== null || undefined}
           className="block file:mr-3 file:rounded-sm file:border-0 file:bg-soft file:px-2 file:py-1 file:text-sm file:font-semibold file:text-accent"
           onChange={(event) => {
             const input = event.currentTarget;
@@ -79,12 +80,13 @@ export function DocumentPhotoField({
               onSelect(file);
             } catch (failure) {
               input.value = "";
+              input.focus();
               setError(failure);
             }
           }}
         />
       </label>
-      {error !== null && <ErrorPanel error={error} />}
+      {error !== null && <ErrorNotification error={error} />}
       {selected && <PhotoPreview {...selected} label={label} />}
     </div>
   );

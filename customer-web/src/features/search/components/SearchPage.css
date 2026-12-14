@@ -218,6 +218,18 @@
   text-decoration: underline;
 }
 
+.search-location-button[aria-invalid="true"],
+.search-date-trigger[aria-invalid="true"] {
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.search-time input[aria-invalid="true"],
+.search-filter-grid input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
 .search-action {
   display: flex;
   justify-content: space-between;

@@ -1,7 +1,8 @@
-import { ErrorPanel } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useSearchParams } from "react-router";
+import { ErrorNotification } from "../../../shared/components/Notification";
 import { searchVehicles } from "../api/search-vehicles";
 import { readSearchQuery } from "../search-criteria";
 import type { SearchBranch, SearchQuery, SearchVehicle } from "../types";
@@ -35,7 +36,10 @@ function resultItems(items: readonly SearchVehicle[]) {
 export function SearchPage({ api }: { api: WebServices["api"] }) {
   const [params, setSearchParams] = useSearchParams();
   const key = params.toString();
-  const { query, error: criteriaError } = parseCriteria(params);
+  const { query, error: criteriaError } = useMemo(
+    () => parseCriteria(params),
+    [params],
+  );
   const results = useInfiniteQuery({
     queryKey: ["public", "vehicles", query],
     enabled: query !== null,
@@ -81,15 +85,16 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
           </>
         )}
         {results.isError && (
-          <ErrorPanel error={results.error}>
+          <ErrorNotification error={results.error}>
             <button
               type="button"
               className="ui-button"
+              disabled={results.isFetching}
               onClick={() => void results.refetch()}
             >
               Thử lại
             </button>
-          </ErrorPanel>
+          </ErrorNotification>
         )}
         {results.data && <SearchResults vehicles={vehicles} criteria={key} />}
         {results.hasNextPage && (
@@ -103,7 +108,9 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
           </button>
         )}
       </SearchForm>
-      {criteriaError !== undefined && <ErrorPanel error={criteriaError} />}
+      {criteriaError !== undefined && (
+        <ErrorNotification error={criteriaError} />
+      )}
       {query === null && <SearchGuide />}
     </div>
   );

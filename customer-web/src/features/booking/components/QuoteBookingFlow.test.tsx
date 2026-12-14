@@ -225,7 +225,23 @@ describe("Danh sách và chi tiết đơn của khách", () => {
       ["258000"],
       [booking.code],
     ]);
-    await screen.findByText("Đã sao chép nội dung chuyển khoản.");
+    const message = "Đã sao chép nội dung chuyển khoản.";
+    const notice = await screen.findByText(message);
+    expect(notice.closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByRole("main").contains(notice)).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+    expect(screen.queryByText(message)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sao chép nội dung chuyển khoản" }),
+    );
+    await screen.findByText(message);
+    writeText.mockRejectedValueOnce(new Error("Không được phép sao chép"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sao chép nội dung chuyển khoản" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Không sao chép được. Bạn có thể sao chép thủ công.",
+    );
   });
 
   it("gửi báo chuyển cọc một lần và lấy hạn mới từ response", async () => {
@@ -264,7 +280,10 @@ describe("Danh sách và chi tiết đơn của khách", () => {
     expect(post?.body).toBeNull();
     expect(post?.headers.has("Idempotency-Key")).toBe(false);
     await act(async () => complete(ok(updated)));
-    await screen.findByText("Đã báo chuyển cọc. Đang chờ kế toán đối chiếu.");
+    const notice = await screen.findByText("Đã báo chuyển cọc.");
+    expect(notice.closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByRole("main").contains(notice)).toBe(false);
+    expect(screen.getByText("Đang chờ kế toán đối chiếu.")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toMatch(
       /^(03:00:00|02:59:\d\d)$/,
     );
@@ -294,7 +313,8 @@ describe("Danh sách và chi tiết đơn của khách", () => {
       });
       const requestsBeforeSubmit = requests.length;
       fireEvent.click(submit);
-      await screen.findByText("Đã báo chuyển cọc. Đang chờ kế toán đối chiếu.");
+      await screen.findByText("Đã báo chuyển cọc.");
+      expect(screen.getByText("Đang chờ kế toán đối chiếu.")).toBeTruthy();
       expect(
         requests.slice(requestsBeforeSubmit).map(({ method }) => method),
       ).toEqual(["POST", "GET"]);
@@ -317,11 +337,18 @@ describe("Danh sách và chi tiết đơn của khách", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       messageForErrorCode("BANK_ACCOUNT_REQUIRED"),
     );
+    const register = screen.getByRole("link", {
+      name: "Đăng ký tài khoản ngân hàng",
+    });
+    expect(register.getAttribute("href")).toBe("/tai-khoan-ngan-hang");
+    expect(screen.getByRole("main").contains(register)).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(
-      screen
-        .getByRole("link", { name: "Đăng ký tài khoản ngân hàng" })
-        .getAttribute("href"),
-    ).toBe("/tai-khoan-ngan-hang");
+      within(screen.getByRole("main")).getByRole("link", {
+        name: "Đăng ký tài khoản ngân hàng",
+      }),
+    ).toBeTruthy();
   });
 
   it("về 0 thì đọc lại đơn và bỏ hướng dẫn chuyển khoản ngay khi chờ server", async () => {
@@ -390,6 +417,9 @@ describe("Danh sách và chi tiết đơn của khách", () => {
       await screen.findByRole("button", { name: "Xác nhận huỷ đơn" }),
     );
     await screen.findByText(`${booking.code} · Đã huỷ`);
+    expect(
+      screen.getByText("Đã huỷ đơn.").closest('[role="status"]'),
+    ).toBeTruthy();
     const posts = requests.filter(({ method }) => method === "POST");
     expect(posts.map(({ url }) => new URL(url).pathname)).toEqual([
       `${bookingsPath}/${booking.code}/cancel`,
@@ -533,9 +563,13 @@ it("chặn hai lần bấm và phát lại cùng UUID sau khi mất phản hồi
 
 it("lấy báo giá mới khi server báo hết hạn và dùng UUID khác cho báo giá mới", async () => {
   const replacement = { ...quote, code: "BG-TEST02" };
+  let renewals = 0;
   const { requests } = showFlow(`/bao-gia/${quote.code}`, (request, url) => {
     if (request.method === "POST") {
-      if (url.pathname === quotesPath) return ok(replacement, 201);
+      if (url.pathname === quotesPath)
+        return ++renewals === 1
+          ? fail("INTERNAL_ERROR", 500)
+          : ok(replacement, 201);
       return bookingPosts(requests).length === 1
         ? fail("QUOTE_EXPIRED", 422)
         : ok(booking, 201);
@@ -544,16 +578,21 @@ it("lấy báo giá mới khi server báo hết hạn và dùng UUID khác cho b
     return url.pathname.startsWith(quotesPath) ? ok(quote) : ok(booking);
   });
   fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Tạo báo giá mới" }),
-  );
+  const renew = await screen.findByRole("button", { name: "Tạo báo giá mới" });
+  expect(screen.getByRole("main").contains(renew)).toBe(false);
+  fireEvent.click(renew);
+  await screen.findByText(messageForErrorCode("INTERNAL_ERROR"));
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Tạo báo giá mới" }));
   fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
   await screen.findByText(`${booking.code} · Chờ trả cọc`);
-  const renewal = requests.find(
+  const renewalRequests = requests.filter(
     (request) =>
       request.method === "POST" && new URL(request.url).pathname === quotesPath,
   );
-  expect(await renewal?.json()).toEqual(selection);
+  expect(
+    await Promise.all(renewalRequests.map((request) => request.json())),
+  ).toEqual([selection, selection]);
   const posts = bookingPosts(requests);
   expect(posts).toHaveLength(2);
   expect(posts[1]?.headers.get("Idempotency-Key")).not.toBe(
@@ -572,7 +611,7 @@ it("hiện báo giá đã hết hạn khi mở lại và giữ mã xe nếu thi�
     }),
   );
   await screen.findByRole("button", { name: "Tạo báo giá mới" });
-  expect(screen.getByText("Báo giá đã hết hạn.")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe("Báo giá đã hết hạn.");
   expect(screen.getByText(/XE-TEST01/)).toBeTruthy();
   expect(
     screen.getByText("Không còn tra được thông tin chi nhánh."),
@@ -594,6 +633,7 @@ it("chỉ đọc trang đầu để dẫn tới đơn đang chờ trả cọc", 
     name: "Mở đơn đang chờ trả cọc",
   });
   expect(link.getAttribute("href")).toBe(`/don-cua-toi/${booking.code}`);
+  expect(screen.getByRole("main").contains(link)).toBe(false);
   expect(
     requests
       .filter(
@@ -620,9 +660,9 @@ it.each([
     expect((await screen.findByRole("alert")).textContent).toContain(
       messageForErrorCode(code),
     );
-    expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(
-      href,
-    );
+    const recovery = screen.getByRole("link", { name: label });
+    expect(recovery.getAttribute("href")).toBe(href);
+    expect(screen.getByRole("main").contains(recovery)).toBe(false);
     if (code === "IDEMPOTENCY_KEY_REUSED") {
       expect(screen.queryByRole("button", { name: "Đặt xe" })).toBeNull();
     }
