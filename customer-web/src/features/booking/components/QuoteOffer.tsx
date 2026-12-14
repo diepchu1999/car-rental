@@ -13,7 +13,9 @@ import {
 } from "../api/customer-bookings";
 import type { Quote } from "../api/customer-bookings";
 import { repeatQuoteSelection, searchReturnPath } from "../quote-selection";
-import { RentalPriceBreakdown, RentalSummary } from "./RentalSummary";
+import { QuoteHeading } from "./QuoteHeading";
+import { RentalPriceBreakdown } from "./RentalPriceBreakdown";
+import { RentalSummary } from "./RentalSummary";
 
 function useQuoteExpired(expiresAt: string | undefined) {
   const deadline = Date.parse(expiresAt ?? "");
@@ -124,63 +126,81 @@ export function QuoteOffer({
   );
   const searchIsRecovery =
     failure === "VEHICLE_NOT_AVAILABLE" || failure === "IDEMPOTENCY_KEY_REUSED";
+  const valid =
+    Number.isFinite(Date.parse(quote.expiresAt ?? "")) &&
+    !expired &&
+    !needsNewQuote &&
+    !bookingBlocked &&
+    !needsDocuments;
 
   return (
     <>
-      <RentalSummary rental={quote} />
-      <RentalPriceBreakdown rental={quote} />
-      <p className="text-sm text-muted">Số tiền cọc hiện sau khi tạo đơn.</p>
-      {booking.error !== null && renewal.error === null && (
-        <PrivateApiError error={booking.error} onSignIn={onSignIn}>
-          {pendingConflict &&
-            pending.data &&
-            !pending.isFetching &&
-            !pending.isError && (
-              <Link
-                className="ui-button ui-button-primary"
-                to={`/don-cua-toi/${encodeURIComponent(pending.data)}`}
-              >
-                Mở đơn đang chờ trả cọc
-              </Link>
-            )}
-          {needsDocuments && (
-            <Link className="ui-button" to="/giay-to">
-              Về Giấy tờ
-            </Link>
+      <QuoteHeading
+        search={search}
+        code={quote.code ?? code}
+        valid={valid}
+        back={failure !== "IDEMPOTENCY_KEY_REUSED"}
+      />
+      <div className="quote-content">
+        <RentalSummary rental={quote} />
+        <RentalPriceBreakdown rental={quote}>
+          <p className="quote-payment-note">
+            Số tiền cọc hiện sau khi tạo đơn.
+          </p>
+          {booking.error === null && bookAction && (
+            <div className="quote-primary">{bookAction}</div>
           )}
-          {failure === "QUOTE_EXPIRED" && renewAction}
-          {bookAction}
-          {searchIsRecovery && searchAction}
-        </PrivateApiError>
-      )}
-      {renewal.error !== null && (
-        <PrivateApiError error={renewal.error} onSignIn={onSignIn}>
-          {renewAction}
-        </PrivateApiError>
-      )}
-      {needsNewQuote &&
-        failure !== "QUOTE_EXPIRED" &&
-        renewal.error === null && (
-          <NoticeNotification message="Báo giá đã hết hạn." tone="error">
-            {renewAction}
-          </NoticeNotification>
-        )}
-      {pendingConflict && pending.isFetching && (
-        <p role="status">Đang tìm đơn chờ trả cọc…</p>
-      )}
-      {pendingConflict && pending.isError && (
-        <PrivateApiError
-          error={pending.error}
-          onSignIn={onSignIn}
-          onRetry={() => void pending.refetch()}
-        />
-      )}
-      {pendingConflict && pending.data === null && (
-        <p role="status">Không tìm thấy đơn đang chờ trả cọc.</p>
-      )}
-      <div className="flex flex-wrap gap-3">
-        {booking.error === null && bookAction}
-        {!searchIsRecovery && searchAction}
+          <div className="quote-feedback">
+            {booking.error !== null && renewal.error === null && (
+              <PrivateApiError error={booking.error} onSignIn={onSignIn}>
+                {pendingConflict &&
+                  pending.data &&
+                  !pending.isFetching &&
+                  !pending.isError && (
+                    <Link
+                      className="ui-button ui-button-primary"
+                      to={`/don-cua-toi/${encodeURIComponent(pending.data)}`}
+                    >
+                      Mở đơn đang chờ trả cọc
+                    </Link>
+                  )}
+                {needsDocuments && (
+                  <Link className="ui-button" to="/giay-to">
+                    Về Giấy tờ
+                  </Link>
+                )}
+                {failure === "QUOTE_EXPIRED" && renewAction}
+                {bookAction}
+                {searchIsRecovery && searchAction}
+              </PrivateApiError>
+            )}
+            {renewal.error !== null && (
+              <PrivateApiError error={renewal.error} onSignIn={onSignIn}>
+                {renewAction}
+              </PrivateApiError>
+            )}
+            {needsNewQuote &&
+              failure !== "QUOTE_EXPIRED" &&
+              renewal.error === null && (
+                <NoticeNotification message="Báo giá đã hết hạn." tone="error">
+                  {renewAction}
+                </NoticeNotification>
+              )}
+            {pendingConflict && pending.isFetching && (
+              <p role="status">Đang tìm đơn chờ trả cọc…</p>
+            )}
+            {pendingConflict && pending.isError && (
+              <PrivateApiError
+                error={pending.error}
+                onSignIn={onSignIn}
+                onRetry={() => void pending.refetch()}
+              />
+            )}
+            {pendingConflict && pending.data === null && (
+              <p role="status">Không tìm thấy đơn đang chờ trả cọc.</p>
+            )}
+          </div>
+        </RentalPriceBreakdown>
       </div>
     </>
   );

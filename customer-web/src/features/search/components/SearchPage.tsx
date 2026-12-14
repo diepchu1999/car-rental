@@ -1,10 +1,15 @@
 import type { WebServices } from "@car-rental/web-shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ErrorNotification } from "../../../shared/components/Notification";
 import { searchVehicles } from "../api/search-vehicles";
-import { readSearchQuery } from "../search-criteria";
+import {
+  readRentalPeriod,
+  readSearchQuery,
+  rentalPeriodError,
+  vietnamMidnight,
+} from "../search-criteria";
 import type { SearchBranch, SearchQuery, SearchVehicle } from "../types";
 import { SearchForm } from "./SearchForm";
 import { SearchGuide } from "./SearchGuide";
@@ -19,7 +24,21 @@ function parseCriteria(params: URLSearchParams) {
   } catch (failure) {
     error = failure;
   }
-  return { query, error };
+  return { query, error, initialPeriod: readRentalPeriod(params) };
+}
+
+function useVietnamToday() {
+  const [today, setToday] = useState(vietnamMidnight);
+  useEffect(() => {
+    const tomorrow = vietnamMidnight(today.getTime());
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const timer = window.setTimeout(
+      () => setToday(vietnamMidnight()),
+      tomorrow.getTime() - Date.now(),
+    );
+    return () => window.clearTimeout(timer);
+  }, [today]);
+  return today;
 }
 
 function resultItems(items: readonly SearchVehicle[]) {
@@ -36,10 +55,14 @@ function resultItems(items: readonly SearchVehicle[]) {
 export function SearchPage({ api }: { api: WebServices["api"] }) {
   const [params, setSearchParams] = useSearchParams();
   const key = params.toString();
-  const { query, error: criteriaError } = useMemo(
-    () => parseCriteria(params),
-    [params],
-  );
+  const today = useVietnamToday();
+  const {
+    query: requested,
+    error: criteriaError,
+    initialPeriod,
+  } = useMemo(() => parseCriteria(params), [params]);
+  // URL cũ hoặc đảo ngày cũng phải qua kiểm tra trước lần tìm tự động.
+  const query = rentalPeriodError(initialPeriod, today) ? null : requested;
   const results = useInfiniteQuery({
     queryKey: ["public", "vehicles", query],
     enabled: query !== null,
@@ -70,6 +93,8 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
       <SearchForm
         key={key}
         initial={params}
+        initialPeriod={initialPeriod}
+        today={today}
         branches={[...branches.values()]}
         query={query}
         onSearch={submit}

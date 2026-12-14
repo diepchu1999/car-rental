@@ -1,14 +1,40 @@
 import type { WebServices } from "@car-rental/web-shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
 import { createQuote, readQuote } from "../api/customer-bookings";
 import type { QuoteInput } from "../api/customer-bookings";
-import { readQuoteSelection, searchReturnPath } from "../quote-selection";
+import { readQuoteSelection } from "../quote-selection";
+import { QuoteHeading } from "./QuoteHeading";
 import { QuoteOffer } from "./QuoteOffer";
+import "./QuotePage.css";
 
 type PageProps = { api: WebServices["api"]; onSignIn: () => void };
+
+function QuoteLoading({ message }: { message: string }) {
+  return (
+    <div>
+      <p role="status" className="text-sm text-muted">
+        {message}
+      </p>
+      <div className="quote-content quote-skeleton" aria-hidden="true">
+        <div className="ui-card">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="ui-card">
+          <span />
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function NewQuote({
   api,
@@ -49,9 +75,11 @@ function NewQuote({
   }
 
   return error === null ? (
-    <p role="status">Đang tạo báo giá…</p>
+    <QuoteLoading message="Đang tạo báo giá…" />
   ) : (
-    <PrivateApiError error={error} onSignIn={onSignIn} onRetry={retry} />
+    <div className="quote-feedback">
+      <PrivateApiError error={error} onSignIn={onSignIn} onRetry={retry} />
+    </div>
   );
 }
 
@@ -71,14 +99,26 @@ function SavedQuote({
   });
   if (quote.isError) {
     return (
-      <PrivateApiError
-        error={quote.error}
-        onSignIn={onSignIn}
-        onRetry={() => void quote.refetch()}
-      />
+      <>
+        <QuoteHeading search={search} />
+        <div className="quote-feedback">
+          <PrivateApiError
+            error={quote.error}
+            onSignIn={onSignIn}
+            onRetry={() => void quote.refetch()}
+          />
+        </div>
+      </>
     );
   }
-  if (!quote.data) return <p role="status">Đang tải báo giá…</p>;
+  if (!quote.data) {
+    return (
+      <>
+        <QuoteHeading search={search} />
+        <QuoteLoading message="Đang tải báo giá…" />
+      </>
+    );
+  }
 
   return (
     <QuoteOffer
@@ -99,25 +139,28 @@ export function QuotePage({ api, onSignIn }: PageProps) {
   const selection = code ? null : readQuoteSelection(search);
 
   return (
-    <section className="ui-card mx-auto max-w-2xl space-y-5">
-      <h1 className="ui-title">Báo giá</h1>
+    <section className="quote-page" aria-labelledby="quote-title">
       {code ? (
         <SavedQuote api={api} onSignIn={onSignIn} code={code} search={search} />
-      ) : selection ? (
-        <NewQuote
-          key={search}
-          api={api}
-          onSignIn={onSignIn}
-          selection={selection}
-          search={search}
-        />
       ) : (
-        <p className="text-muted">Chọn xe và thời gian thuê để xem báo giá.</p>
-      )}
-      {!code && (
-        <Link className="ui-button" to={searchReturnPath(search)}>
-          Về trang tìm xe
-        </Link>
+        <>
+          <QuoteHeading search={search} />
+          {selection ? (
+            <NewQuote
+              key={search}
+              api={api}
+              onSignIn={onSignIn}
+              selection={selection}
+              search={search}
+            />
+          ) : (
+            <div className="ui-card">
+              <p className="text-muted">
+                Chọn xe và thời gian thuê để xem báo giá.
+              </p>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

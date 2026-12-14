@@ -16,7 +16,8 @@ import {
 import type { Booking } from "../api/customer-bookings";
 import { bookingStatusLabel, depositWasDeclared } from "../booking-status";
 import { PendingBookingPanel } from "./PendingBookingPanel";
-import { RentalPriceBreakdown, RentalSummary } from "./RentalSummary";
+import { RentalPriceBreakdown } from "./RentalPriceBreakdown";
+import { RentalSummary } from "./RentalSummary";
 
 type PageProps = { api: WebServices["api"]; onSignIn: () => void };
 

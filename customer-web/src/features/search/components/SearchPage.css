@@ -532,6 +532,20 @@
   --rdp-nav-height: 44px;
 }
 
+.search-calendar .rdp-today .rdp-day_button:enabled {
+  background: var(--soft);
+  font-weight: 700;
+}
+
+.search-calendar .rdp-day_button:enabled:hover {
+  border-color: var(--accent);
+}
+
+.search-calendar .rdp-selected .rdp-day_button:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 @media (max-width: 850px) {
   .search-results-grid {
     grid-template-columns: 1fr;

@@ -6,10 +6,13 @@ import { NoticeNotification } from "../../../shared/components/Notification";
 import {
   readMapPosition,
   readVietnamDate,
+  rentalPeriodError,
   vietnamDateLabel,
   vietnamDateTimeToIso,
+  vietnamMidnight,
   vietnamTime,
 } from "../search-criteria";
+import type { RentalPeriod } from "../search-criteria";
 import type { SearchBranch, SearchPosition, SearchQuery } from "../types";
 import { RentalDateField } from "./RentalDateField";
 import { SearchFilters } from "./SearchFilters";
@@ -30,24 +33,24 @@ function timeSummary(iso: string) {
 
 export function SearchForm({
   initial,
+  initialPeriod,
+  today,
   branches,
   query,
   children,
   onSearch,
 }: {
   initial: URLSearchParams;
+  initialPeriod: RentalPeriod;
+  today: Date;
   branches: readonly SearchBranch[];
   query: SearchQuery | null;
   children: ReactNode;
   onSearch: (params: URLSearchParams) => void;
 }) {
   const [position, setPosition] = useState(() => readMapPosition(initial));
-  const [startDay, setStartDay] = useState<Date | undefined>(() =>
-    readVietnamDate(initial.get("startInclusive")),
-  );
-  const [endDay, setEndDay] = useState<Date | undefined>(() =>
-    readVietnamDate(initial.get("endExclusive")),
-  );
+  const [period, setPeriod] = useState(initialPeriod);
+  const { startDay, endDay, startTime, endTime } = period;
   const [rentalType, setRentalType] = useState(() =>
     initial.get("rentalType") === "HOURLY" ? "HOURLY" : "DAILY",
   );
@@ -58,22 +61,30 @@ export function SearchForm({
   const showTicket = !query || editing;
   const [positionFailure, setPositionFailure] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
-  const [error, setError] = useState<{
+  const [submitError, setSubmitError] = useState<{
     message: string;
     field: string;
   } | null>(null);
+  const error = submitError ?? rentalPeriodError(period, today);
   const locationRequest = useRef(0);
 
   useLayoutEffect(() => {
-    if (!error) return;
-    const field = form.current?.querySelector<HTMLElement>(`#${error.field}`);
+    if (!submitError) return;
+    const field = form.current?.querySelector<HTMLElement>(
+      `#${submitError.field}`,
+    );
     const details = field?.closest("details");
     if (details) details.open = true;
     field?.focus();
-  }, [error]);
+  }, [submitError]);
+
+  function changePeriod(change: Partial<RentalPeriod>) {
+    setPeriod((previous) => ({ ...previous, ...change }));
+    setSubmitError(null);
+  }
 
   function clearError(field: string) {
-    setError((previous) => (previous?.field === field ? null : previous));
+    setSubmitError((previous) => (previous?.field === field ? null : previous));
   }
 
   function changePosition(point: SearchPosition) {
@@ -111,18 +122,21 @@ export function SearchForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const periodError = rentalPeriodError(period, vietnamMidnight());
+    if (periodError) {
+      setEditing(true);
+      setSubmitError(periodError);
+      return;
+    }
     if (position === null) {
       setPositionFailure(null);
       setEditing(true);
-      setError({
+      setSubmitError({
         message: "Hãy chọn vị trí tìm xe trên bản đồ.",
         field: "search-location",
       });
       return;
     }
-    const fields = new FormData(event.currentTarget);
-    const startTime = String(fields.get("startTime") ?? "");
-    const endTime = String(fields.get("endTime") ?? "");
     if (!startDay || !endDay || !startTime || !endTime) {
       const missing = [
         ["startDay", startDay],
@@ -132,10 +146,14 @@ export function SearchForm({
       ] as const;
       const field = missing.find(([, value]) => !value)?.[0] ?? "startDay";
       setEditing(true);
-      setError({ message: "Hãy chọn đủ ngày và giờ nhận, trả xe.", field });
+      setSubmitError({
+        message: "Hãy chọn đủ ngày và giờ nhận, trả xe.",
+        field,
+      });
       return;
     }
-    setError(null);
+    setSubmitError(null);
+    const fields = new FormData(event.currentTarget);
     fields.delete("startTime");
     fields.delete("endTime");
     const params = new URLSearchParams({
@@ -163,7 +181,7 @@ export function SearchForm({
     if (event.currentTarget.querySelector("input:invalid") !== input) return;
     const label = input.labels?.[0]?.textContent?.trim();
     const valueType = input.type === "time" ? "giờ" : "số";
-    setError({
+    setSubmitError({
       field: input.id,
       message: label
         ? `Hãy nhập ${valueType} hợp lệ cho “${label}”.`
@@ -192,7 +210,7 @@ export function SearchForm({
         <NoticeNotification
           tone="error"
           message={error.message}
-          event={error}
+          event={submitError ?? period}
         />
       )}
       <form
@@ -333,7 +351,10 @@ export function SearchForm({
                     id="startTime"
                     type="time"
                     name="startTime"
-                    defaultValue={vietnamTime(startDay)}
+                    value={startTime}
+                    onChange={(event) =>
+                      changePeriod({ startTime: event.target.value })
+                    }
                     aria-required={showTicket}
                     aria-invalid={error?.field === "startTime" || undefined}
                   />
@@ -342,11 +363,12 @@ export function SearchForm({
                   id="startDay"
                   label="Ngày nhận xe"
                   date={startDay}
+                  today={today}
+                  maxDay={endDay}
                   invalid={error?.field === "startDay"}
-                  onChange={(day) => {
-                    setStartDay(day);
-                    clearError("startDay");
-                  }}
+                  onChange={(day) =>
+                    changePeriod({ startDay: vietnamMidnight(day.getTime()) })
+                  }
                 />
               </div>
               <div className="search-time">
@@ -356,7 +378,10 @@ export function SearchForm({
                     id="endTime"
                     type="time"
                     name="endTime"
-                    defaultValue={vietnamTime(endDay)}
+                    value={endTime}
+                    onChange={(event) =>
+                      changePeriod({ endTime: event.target.value })
+                    }
                     aria-required={showTicket}
                     aria-invalid={error?.field === "endTime" || undefined}
                   />
@@ -365,11 +390,12 @@ export function SearchForm({
                   id="endDay"
                   label="Ngày trả xe"
                   date={endDay}
+                  today={today}
+                  minDay={startDay}
                   invalid={error?.field === "endDay"}
-                  onChange={(day) => {
-                    setEndDay(day);
-                    clearError("endDay");
-                  }}
+                  onChange={(day) =>
+                    changePeriod({ endDay: vietnamMidnight(day.getTime()) })
+                  }
                 />
               </div>
             </fieldset>

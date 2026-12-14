@@ -3,6 +3,7 @@ import { createApiClient } from "@car-rental/web-shared";
 import type { components } from "@car-rental/web-shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,7 +13,7 @@ import {
 } from "@testing-library/react";
 import L from "leaflet";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   readVietnamDate,
   vietnamDateLabel,
@@ -78,10 +79,163 @@ function renderSearch(
   return { container, fetch, token, request };
 }
 
+beforeEach(() => {
+  // 00:05 ngày 17 tại Việt Nam, vẫn là ngày 16 ở Los Angeles.
+  vi.setSystemTime(new Date("2026-12-16T17:05:00Z"));
+});
+
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+function button(name: string | RegExp) {
+  return screen.getByRole<HTMLButtonElement>("button", { name });
+}
+
+describe("Lịch nhận và trả xe theo ngày Việt Nam", () => {
+  it("khoá hôm qua ở cả hai lịch, chọn Hôm nay từ tháng khác và giữ giờ đã nhập", () => {
+    renderSearch("/");
+    fireEvent.change(screen.getByLabelText("Giờ nhận"), {
+      target: { value: "09:30" },
+    });
+    for (const name of [/Ngày nhận xe/, /Ngày trả xe/]) {
+      fireEvent.click(button(name));
+      expect(button(/16 tháng 12/).disabled).toBe(true);
+      expect(button(/17 tháng 12.*hôm nay/).disabled).toBe(false);
+      expect(button("Tháng trước").getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(button("Tháng sau"));
+      expect(button(/17 tháng 1, 2027/)).toBeTruthy();
+      fireEvent.click(button("Hôm nay"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(button(name).textContent).toContain("17/12");
+    }
+    expect(screen.getByLabelText<HTMLInputElement>("Giờ nhận").value).toBe(
+      "09:30",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Giờ trả").value).toBe("");
+  });
+
+  it("khoá ngày trả trước ngày nhận, kể cả lối tắt Hôm nay, và cho phép cùng ngày", () => {
+    renderSearch("/");
+    fireEvent.click(button(/Ngày nhận xe/));
+    fireEvent.click(button(/19 tháng 12/));
+    fireEvent.click(button(/Ngày trả xe/));
+    expect(button("Hôm nay").disabled).toBe(true);
+    expect(button(/18 tháng 12/).disabled).toBe(true);
+    fireEvent.click(button(/19 tháng 12/));
+    expect(button(/Ngày trả xe/).textContent).toContain("19/12");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("chọn ngày trả trước thì không thể chọn ngày nhận sau đó", () => {
+    renderSearch("/");
+    fireEvent.click(button(/Ngày trả xe/));
+    fireEvent.click(button(/19 tháng 12/));
+    fireEvent.click(button(/Ngày nhận xe/));
+    expect(button(/20 tháng 12/).disabled).toBe(true);
+    expect(button(/19 tháng 12/).disabled).toBe(false);
+    expect(button(/18 tháng 12/).disabled).toBe(false);
+    expect(button("Tháng sau").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("báo ngay giờ trả sai trong cùng ngày và chỉ tìm sau khi sửa", async () => {
+    const { fetch, request } = renderSearch(
+      "/?latitude=10.76&longitude=106.66",
+    );
+    for (const name of [/Ngày nhận xe/, /Ngày trả xe/]) {
+      fireEvent.click(button(name));
+      fireEvent.click(button("Hôm nay"));
+    }
+    fireEvent.change(screen.getByLabelText("Giờ nhận"), {
+      target: { value: "10:00" },
+    });
+    const end = screen.getByLabelText("Giờ trả");
+    for (const value of ["09:00", "10:00"]) {
+      fireEvent.change(end, { target: { value } });
+      expect(screen.getByRole("alert").textContent).toContain(
+        "giờ trả phải sau giờ nhận",
+      );
+      expect(end.getAttribute("aria-invalid")).toBe("true");
+      fireEvent.click(button("Đóng thông báo"));
+      fireEvent.click(button("Tìm xe"));
+      expect(document.activeElement).toBe(end);
+      expect(fetch).not.toHaveBeenCalled();
+    }
+    fireEvent.change(end, { target: { value: "16:00" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(end.hasAttribute("aria-invalid")).toBe(false);
+    fireEvent.click(button("Tìm xe"));
+    await screen.findByRole("heading", { name: "Toyota Vios" });
+    expect(request(0).url.searchParams.get("startInclusive")).toBe(
+      "2026-12-17T03:00:00.000Z",
+    );
+    expect(request(0).url.searchParams.get("endExclusive")).toBe(
+      "2026-12-17T09:00:00.000Z",
+    );
+  });
+
+  it("mở URL đảo ngày thì hiện lỗi, sửa ngày trả vẫn giữ giờ và tìm được", async () => {
+    const { fetch, request } = renderSearch(
+      searchPath.replace("18T09", "17T09"),
+    );
+    expect(screen.getByRole("alert").textContent).toContain(
+      "cùng ngày hoặc sau ngày nhận",
+    );
+    fireEvent.click(button("Tìm xe"));
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(button(/Ngày trả xe/));
+    fireEvent.click(button(/18 tháng 12/));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(button("Tìm xe"));
+    await screen.findByRole("heading", { name: "Toyota Vios" });
+    expect(request(0).url.searchParams.get("endExclusive")).toBe(
+      "2026-12-18T09:00:00.000Z",
+    );
+  });
+
+  it("URL đã qua không tìm tự động và vẫn cho chọn lại từ hôm nay", () => {
+    const { fetch } = renderSearch(searchPath.replaceAll("18T", "16T"));
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Ngày nhận xe đã qua",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(button(/Ngày nhận xe/));
+    fireEvent.click(button("Hôm nay"));
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Ngày trả xe đã qua",
+    );
+    fireEvent.click(button(/Ngày trả xe/));
+    fireEvent.click(button("Hôm nay"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("đổi ngày lúc nửa đêm Việt Nam ngay khi lịch đang mở", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-17T16:59:59Z") });
+    renderSearch("/");
+    fireEvent.click(button(/Ngày nhận xe/));
+    expect(button(/17 tháng 12.*hôm nay/).disabled).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(button(/17 tháng 12/).disabled).toBe(true);
+    fireEvent.click(button("Hôm nay"));
+    expect(button(/Ngày nhận xe/).textContent).toContain("18/12");
+  });
+
+  it("qua giao thừa khi đang mở lịch thì hiển thị tháng mới theo giờ Việt Nam", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-31T16:59:59Z") });
+    renderSearch("/");
+    fireEvent.click(button(/Ngày trả xe/));
+    expect(button(/31 tháng 12.*hôm nay/).disabled).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(button(/, 1 tháng 1, 2027, hôm nay/).disabled).toBe(false);
+    expect(button("Tháng trước").getAttribute("aria-disabled")).toBe("true");
+  });
 });
 
 describe("Tìm xe công khai", () => {

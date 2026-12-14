@@ -472,6 +472,7 @@ it("tạo một báo giá từ đúng lựa chọn và đọc lại bằng mã s
     /847\.000/,
   );
   expect(screen.getByText("Số tiền cọc hiện sau khi tạo đơn.")).toBeTruthy();
+  expect(screen.queryByText("Cọc")).toBeNull();
   expect(screen.queryByText("Phần còn lại")).toBeNull();
   first.unmount();
 
@@ -487,6 +488,90 @@ it("tạo một báo giá từ đúng lựa chọn và đọc lại bằng mã s
   expect(reread.requests.at(-1)?.url).toBe(
     `http://localhost:5173${quotesPath}/${quote.code}`,
   );
+});
+
+it("hiện vé theo giờ Việt Nam và từng mức tăng, khoản tiền do server trả", async () => {
+  const friday = "2026-12-18T01:00:00Z";
+  const pricedQuote = {
+    ...quote,
+    rentalType: "DAILY",
+    startAt: friday,
+    endAt: "2026-12-22T08:30:00Z",
+    lines: [
+      {
+        type: "DAY_BLOCK",
+        dayType: "WEEKDAY",
+        startAt: friday,
+        hours: 24,
+        uplift: 0,
+        amount: 1_990_000,
+      },
+      {
+        type: "DAY_BLOCK",
+        dayType: "WEEKEND",
+        startAt: "2026-12-19T01:00:00Z",
+        hours: 24,
+        uplift: 0.2,
+        amount: 2_401_000,
+      },
+      {
+        type: "DAY_BLOCK",
+        dayType: "HOLIDAY",
+        startAt: "2026-12-20T01:00:00Z",
+        hours: 24,
+        uplift: 0.37,
+        amount: 2_837_000,
+      },
+      {
+        type: "DAY_BLOCK",
+        dayType: "WEEKDAY",
+        startAt: "2026-12-21T01:00:00Z",
+        hours: 24,
+        amount: 3_010_000,
+      },
+    ],
+    rentalAmount: 10_238_000,
+    insuranceFee: 137_000,
+    totalAmount: 10_375_000,
+  } satisfies Quote;
+  showFlow(`/bao-gia/${quote.code}`, () => ok(pricedQuote));
+  await screen.findByRole("heading", { name: "Chi tiết giá" });
+
+  const pickup = screen.getByText("Nhận xe", { exact: true }).parentElement;
+  const dropoff = screen.getByText("Trả xe", { exact: true }).parentElement;
+  expect(pickup?.textContent).toContain("08:00");
+  expect(pickup?.textContent).toContain("T6 18/12");
+  expect(dropoff?.textContent).toContain("15:30");
+  expect(dropoff?.textContent).toContain("T3 22/12");
+
+  const priceRow = (amount: string) =>
+    screen.getByText(amount, { exact: true }).closest("dd")?.parentElement
+      ?.textContent;
+  const weekday = priceRow("1.990.000đ");
+  const weekend = priceRow("2.401.000đ");
+  const holiday = priceRow("2.837.000đ");
+  const missingUplift = priceRow("3.010.000đ");
+  expect(weekday).toContain("Ngày thường");
+  expect(weekday).not.toContain("%");
+  expect(weekend).toContain("Cuối tuần");
+  expect(weekend).toContain("+20%");
+  expect(holiday).toContain("Ngày lễ");
+  expect(holiday).toContain("+37%");
+  expect(missingUplift).toContain("Ngày thường");
+  expect(missingUplift).not.toContain("%");
+
+  expect(screen.getByText("Tiền thuê").nextElementSibling?.textContent).toBe(
+    "10.238.000đ",
+  );
+  expect(screen.getByText("Phí bảo hiểm").nextElementSibling?.textContent).toBe(
+    "137.000đ",
+  );
+  expect(screen.getByText("Tổng cộng").nextElementSibling?.textContent).toBe(
+    "10.375.000đ",
+  );
+  expect(screen.getByText("Số tiền cọc hiện sau khi tạo đơn.")).toBeTruthy();
+  expect(screen.queryByText("Cọc")).toBeNull();
+  expect(screen.queryByText("Phần còn lại")).toBeNull();
 });
 
 it("chặn hai lần bấm và phát lại cùng UUID sau khi mất phản hồi tạo đơn", async () => {
@@ -601,16 +686,22 @@ it("lấy báo giá mới khi server báo hết hạn và dùng UUID khác cho b
   expect(await posts[1]?.json()).toEqual({ quoteCode: replacement.code });
 });
 
-it("hiện báo giá đã hết hạn khi mở lại và giữ mã xe nếu thiếu dữ liệu hiển thị", async () => {
-  const { requests } = showFlow(`/bao-gia/${quote.code}`, () =>
-    ok({
-      ...quote,
-      expiresAt: "2000-06-01T02:00:00Z",
-      vehicle: null,
-      branch: null,
-    }),
+it("đọc được báo giá cũ đã hết hạn, giữ mã xe dự phòng và tạo báo giá mới", async () => {
+  const replacement = { ...quote, code: "BG-TEST02" };
+  const { requests } = showFlow(
+    `/bao-gia/${quote.code}${quoteSearch}`,
+    (request, url) => {
+      if (request.method === "POST") return ok(replacement, 201);
+      if (url.pathname.endsWith(replacement.code)) return ok(replacement);
+      return ok({
+        ...quote,
+        expiresAt: "2000-06-01T02:00:00Z",
+        vehicle: null,
+        branch: null,
+      });
+    },
   );
-  await screen.findByRole("button", { name: "Tạo báo giá mới" });
+  const renew = await screen.findByRole("button", { name: "Tạo báo giá mới" });
   expect(screen.getByRole("alert").textContent).toBe("Báo giá đã hết hạn.");
   expect(screen.getByText(/XE-TEST01/)).toBeTruthy();
   expect(
@@ -618,6 +709,33 @@ it("hiện báo giá đã hết hạn khi mở lại và giữ mã xe nếu thi�
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Đặt xe" })).toBeNull();
   expect(bookingPosts(requests)).toHaveLength(0);
+  const readCount = requests.length;
+  expect(readCount).toBeGreaterThan(0);
+  expect(
+    requests.every(
+      (request) =>
+        request.method === "GET" &&
+        new URL(request.url).pathname === `${quotesPath}/${quote.code}`,
+    ),
+  ).toBe(true);
+
+  fireEvent.click(renew);
+  await screen.findByRole("button", { name: "Đặt xe" });
+  expect(window.location.pathname + window.location.search).toBe(
+    `/bao-gia/${replacement.code}${quoteSearch}`,
+  );
+  const [renewal, ...reads] = requests.slice(readCount);
+  expect(renewal?.method).toBe("POST");
+  expect(renewal?.url).toBe(`http://localhost:5173${quotesPath}`);
+  expect(await renewal?.json()).toEqual(selection);
+  expect(reads.length).toBeGreaterThan(0);
+  expect(
+    reads.every(
+      (request) =>
+        request.method === "GET" &&
+        new URL(request.url).pathname === `${quotesPath}/${replacement.code}`,
+    ),
+  ).toBe(true);
 });
 
 it("chỉ đọc trang đầu để dẫn tới đơn đang chờ trả cọc", async () => {

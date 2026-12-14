@@ -1,0 +1,133 @@
+.quote-page {
+  display: grid;
+  gap: clamp(1rem, 2.1vw, 1.875rem);
+  max-width: 70rem;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.quote-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin-bottom: 0.375rem;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.quote-back:hover {
+  text-decoration: underline;
+}
+
+.quote-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.quote-heading > div {
+  min-width: 0;
+}
+
+.quote-reference {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.quote-validity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.625rem;
+  border-radius: 6px;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.quote-validity::before {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.quote-content {
+  display: grid;
+  align-items: start;
+  gap: clamp(1rem, 2.1vw, 1.875rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 801px) {
+  .quote-content {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.94fr);
+  }
+}
+
+.quote-feedback {
+  min-width: 0;
+}
+
+.quote-feedback:empty {
+  display: none;
+}
+
+.rental-receipt .quote-feedback:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.quote-payment-note {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.quote-primary {
+  margin-top: 1.25rem;
+}
+
+.quote-primary .ui-button {
+  width: 100%;
+}
+
+.quote-skeleton {
+  margin-top: 0.75rem;
+}
+
+.quote-skeleton > div {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+}
+
+.quote-skeleton span {
+  display: block;
+  height: 0.875rem;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.quote-skeleton > div:first-child span:first-child,
+.quote-skeleton > div:last-child span:first-child {
+  width: 46%;
+  height: 1.75rem;
+}
+
+.quote-skeleton > div:first-child span:nth-child(2) {
+  height: 7rem;
+}
+
+.quote-skeleton span:last-child {
+  width: 72%;
+}
