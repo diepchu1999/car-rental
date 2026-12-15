@@ -141,7 +141,7 @@ export function QuoteOffer({
         valid={valid}
         back={failure !== "IDEMPOTENCY_KEY_REUSED"}
       />
-      <div className="quote-content">
+      <div className="rental-content">
         <RentalSummary rental={quote} />
         <RentalPriceBreakdown rental={quote}>
           <p className="quote-payment-note">

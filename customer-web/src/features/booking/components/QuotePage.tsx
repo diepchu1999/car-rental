@@ -8,33 +8,10 @@ import type { QuoteInput } from "../api/customer-bookings";
 import { readQuoteSelection } from "../quote-selection";
 import { QuoteHeading } from "./QuoteHeading";
 import { QuoteOffer } from "./QuoteOffer";
+import { RentalLoading } from "./RentalLayout";
 import "./QuotePage.css";
 
 type PageProps = { api: WebServices["api"]; onSignIn: () => void };
-
-function QuoteLoading({ message }: { message: string }) {
-  return (
-    <div>
-      <p role="status" className="text-sm text-muted">
-        {message}
-      </p>
-      <div className="quote-content quote-skeleton" aria-hidden="true">
-        <div className="ui-card">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="ui-card">
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function NewQuote({
   api,
@@ -75,7 +52,7 @@ function NewQuote({
   }
 
   return error === null ? (
-    <QuoteLoading message="Đang tạo báo giá…" />
+    <RentalLoading message="Đang tạo báo giá…" />
   ) : (
     <div className="quote-feedback">
       <PrivateApiError error={error} onSignIn={onSignIn} onRetry={retry} />
@@ -115,7 +92,7 @@ function SavedQuote({
     return (
       <>
         <QuoteHeading search={search} />
-        <QuoteLoading message="Đang tải báo giá…" />
+        <RentalLoading message="Đang tải báo giá…" />
       </>
     );
   }
@@ -139,7 +116,7 @@ export function QuotePage({ api, onSignIn }: PageProps) {
   const selection = code ? null : readQuoteSelection(search);
 
   return (
-    <section className="quote-page" aria-labelledby="quote-title">
+    <section className="rental-page" aria-labelledby="quote-title">
       {code ? (
         <SavedQuote api={api} onSignIn={onSignIn} code={code} search={search} />
       ) : (

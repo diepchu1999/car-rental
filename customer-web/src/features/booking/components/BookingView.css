@@ -1,0 +1,190 @@
+.booking-history,
+.booking-trip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 2.1vw, 1.875rem);
+}
+
+@media (min-width: 801px) {
+  .booking-history {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.booking-card,
+.booking-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  padding: clamp(1rem, 2.6vw, 2rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-small);
+}
+
+/* Căn vé, chi nhánh và tổng tiền giữa hai thẻ khi tên xe dài xuống dòng. */
+@media (min-width: 801px) {
+  .booking-card {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.booking-card-heading {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  gap: 0.5rem 0.875rem;
+  align-items: center;
+}
+
+.booking-card-heading h2 {
+  margin-top: 0.125rem;
+  font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.booking-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 0.875rem;
+}
+
+.booking-card-footer p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.booking-card-footer strong {
+  display: block;
+  color: var(--accent);
+  font: 600 clamp(2.125rem, 2.8vw, 2.75rem) / 1.1 var(--font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.booking-hold {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 1rem clamp(1rem, 2.6vw, 2rem);
+}
+
+.booking-clock {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border-radius: 50%;
+  color: var(--accent);
+}
+
+.booking-hold h2 {
+  font-size: 1.5rem;
+  line-height: 1.15;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.booking-hold [role="timer"] {
+  color: var(--accent);
+  font: 600 clamp(2rem, 3vw, 2.75rem) / 1.08 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-transfer h2,
+.booking-cancel-dialog h2 {
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.booking-info {
+  border-radius: 8px;
+  padding: 0.75rem 0.875rem;
+  font-weight: 550;
+}
+
+.booking-transfer-row {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.625rem;
+}
+
+.booking-transfer-row:has(.booking-copy) {
+  padding-right: 3.25rem;
+}
+
+.booking-copy {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.booking-copy:hover {
+  background: var(--soft);
+}
+
+.booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.booking-cancel-dialog {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+@media (max-width: 470px), (min-width: 801px) and (max-width: 990px) {
+  .booking-card-heading {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+
+  .booking-thumbnail {
+    grid-row: span 2;
+  }
+
+  .booking-card-heading .rental-badge {
+    justify-self: start;
+  }
+
+  .booking-transfer .ui-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .booking-hold {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .booking-hold [role="timer"] {
+    grid-column: 2;
+  }
+}

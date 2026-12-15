@@ -121,6 +121,16 @@ function bookingPosts(requests: Request[]) {
   );
 }
 
+async function expectBookingHeader(code: string, status: string) {
+  const title = await screen.findByRole("heading", {
+    name: "Chi tiết đơn thuê",
+  });
+  const header = title.closest("header");
+  if (!header) throw new Error("Thiếu tiêu đề đơn thuê");
+  await within(header).findByText(status);
+  expect(within(header).getByText(code)).toBeTruthy();
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -178,10 +188,88 @@ describe("Danh sách và chi tiết đơn của khách", () => {
       opaqueCursor,
     ]);
     fireEvent.click(olderLink);
-    await screen.findByText(`${older.code} · Đã huỷ`);
+    await expectBookingHeader(older.code, "Đã huỷ");
     expect(requests.at(-1)?.url).toBe(
       `http://localhost:5173${bookingsPath}/${older.code}`,
     );
+  });
+
+  it("hiện lịch giờ Việt Nam, chi nhánh và tổng tiền của từng đơn, kể cả khi mất thông tin hiển thị", async () => {
+    const missing = {
+      ...booking,
+      code: "DT-9906-OLDER1",
+      status: "FUTURE_STATUS",
+      vehicle: null,
+      branch: null,
+      totalAmount: 1234567,
+    };
+    showFlow("/don-cua-toi", () =>
+      ok({ items: [booking, missing], hasMore: false }),
+    );
+    const cards = await screen.findAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    const first = within(cards[0]!);
+    expect(first.getByRole("heading", { name: "Toyota Vios" })).toBeTruthy();
+    expect(first.getByText("Chờ trả cọc")).toBeTruthy();
+    expect(first.getByText("09:00").closest("time")?.dateTime).toBe(startAt);
+    expect(first.getByText("15:00").closest("time")?.dateTime).toBe(endAt);
+    expect(first.getByText(quote.branch.name)).toBeTruthy();
+    expect(first.getByText(quote.branch.address)).toBeTruthy();
+    expect(first.getByText("847.000đ")).toBeTruthy();
+    const second = within(cards[1]!);
+    expect(
+      second.getByRole("heading", { name: booking.vehicleCode }),
+    ).toBeTruthy();
+    expect(second.getByText("Không còn tra được thông tin xe.")).toBeTruthy();
+    expect(
+      second.getByText("Không còn tra được thông tin chi nhánh.").textContent,
+    ).toContain(booking.branchCode);
+    expect(
+      second.getByText("Chưa rõ trạng thái").getAttribute("data-tone"),
+    ).toBe("neutral");
+    expect(second.getByText("1.234.567đ")).toBeTruthy();
+  });
+
+  it("giữ trang trước khi tải thêm lỗi và thử lại đúng cursor từ popup", async () => {
+    const cursor = "cursor+/=";
+    const cursors: string[] = [];
+    const older = { ...booking, code: "DT-9906-OLDER1", status: "CONFIRMED" };
+    showFlow("/don-cua-toi", (_, url) => {
+      const next = url.searchParams.get("cursor");
+      if (!next)
+        return ok({ items: [booking], hasMore: true, nextCursor: cursor });
+      cursors.push(next);
+      return cursors.length === 1
+        ? fail("INTERNAL_ERROR", 500)
+        : ok({ items: [older], hasMore: false });
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Xem thêm đơn" }),
+    );
+    const retry = await screen.findByRole("button", { name: "Thử lại" });
+    expect(screen.getByRole("main").contains(retry)).toBe(false);
+    expect(
+      screen.getByRole("link", { name: `Xem đơn ${booking.code}` }),
+    ).toBeTruthy();
+    fireEvent.click(retry);
+    await screen.findByRole("link", { name: `Xem đơn ${older.code}` });
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Đã xác nhận")).toBeTruthy();
+    expect(cursors).toEqual([cursor, cursor]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("không hướng dẫn chuyển cọc khi đơn chờ thiếu hạn giữ chỗ", async () => {
+    showFlow(detailPath, () =>
+      ok({ ...pendingBooking(), holdExpiresAt: null }),
+    );
+    await screen.findByText("Chưa có thông tin về hạn giữ chỗ.");
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(screen.queryByText(transfer.accountNumber)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Tôi đã chuyển khoản" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Huỷ đơn" })).toBeTruthy();
   });
 
   it("hiện trạng thái trống khi khách chưa có đơn", async () => {
@@ -351,6 +439,33 @@ describe("Danh sách và chi tiết đơn của khách", () => {
     ).toBeTruthy();
   });
 
+  it("dừng hướng dẫn chuyển cọc khi server báo hết hạn trước đồng hồ trên máy", async () => {
+    const pending = pendingBooking();
+    const { requests } = showFlow(detailPath, (request) =>
+      request.method === "POST" ? fail("HOLD_EXPIRED", 409) : ok(pending),
+    );
+    const submit = await screen.findByRole("button", {
+      name: "Tôi đã chuyển khoản",
+    });
+    const before = requests.length;
+    fireEvent.click(submit);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      messageForErrorCode("HOLD_EXPIRED"),
+    );
+    expect(requests.slice(before).map(({ method }) => method)).toEqual([
+      "POST",
+      "GET",
+    ]);
+    expect(screen.getByRole("timer").textContent).toBe("00:00:00");
+    expect(screen.queryByText(transfer.accountNumber)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Tôi đã chuyển khoản" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Cập nhật trạng thái" }),
+    ).toBeTruthy();
+  });
+
   it("về 0 thì đọc lại đơn và bỏ hướng dẫn chuyển khoản ngay khi chờ server", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const now = Date.now();
@@ -386,11 +501,11 @@ describe("Danh sách và chi tiết đơn của khách", () => {
     const refresh = await screen.findByRole("button", {
       name: "Cập nhật trạng thái",
     });
-    expect(screen.getByText(`${booking.code} · Chờ trả cọc`)).toBeTruthy();
+    await expectBookingHeader(booking.code, "Chờ trả cọc");
     expect(requests).toHaveLength(requestsBeforeExpiry + 1);
     autoRefreshFinished = true;
     fireEvent.click(refresh);
-    await screen.findByText(`${booking.code} · Đã huỷ`);
+    await expectBookingHeader(booking.code, "Đã huỷ");
     expect(
       requests.slice(requestsBeforeExpiry).map(({ method }) => method),
     ).toEqual(["GET", "GET"]);
@@ -410,13 +525,15 @@ describe("Danh sách và chi tiết đơn của khách", () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Giữ đơn" }));
+    const keep = within(dialog).getByRole("button", { name: "Giữ đơn" });
+    expect(document.activeElement).toBe(keep);
+    fireEvent.click(keep);
     expect(requests.every(({ method }) => method === "GET")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Huỷ đơn" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Xác nhận huỷ đơn" }),
     );
-    await screen.findByText(`${booking.code} · Đã huỷ`);
+    await expectBookingHeader(booking.code, "Đã huỷ");
     expect(
       screen.getByText("Đã huỷ đơn.").closest('[role="status"]'),
     ).toBeTruthy();
@@ -436,7 +553,7 @@ describe("Danh sách và chi tiết đơn của khách", () => {
     ["FUTURE_STATUS", "Chưa rõ trạng thái"],
   ])("chỉ đọc đơn ở trạng thái %s", async (status, label) => {
     showFlow(detailPath, () => ok({ ...pendingBooking(), status }));
-    await screen.findByText(`${booking.code} · ${label}`);
+    await expectBookingHeader(booking.code, label);
     expect(
       screen.queryByRole("heading", { name: "Thông tin chuyển khoản cọc" }),
     ).toBeNull();
@@ -607,7 +724,7 @@ it("chặn hai lần bấm và phát lại cùng UUID sau khi mất phản hồi
     messageForErrorCode("INTERNAL_ERROR"),
   );
   fireEvent.click(screen.getByRole("button", { name: "Đặt xe" }));
-  await screen.findByText(`${booking.code} · Chờ trả cọc`);
+  await expectBookingHeader(booking.code, "Chờ trả cọc");
   const posts = bookingPosts(requests);
   expect(posts).toHaveLength(2);
   const key = posts[0]?.headers.get("Idempotency-Key");
@@ -670,7 +787,7 @@ it("lấy báo giá mới khi server báo hết hạn và dùng UUID khác cho b
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Tạo báo giá mới" }));
   fireEvent.click(await screen.findByRole("button", { name: "Đặt xe" }));
-  await screen.findByText(`${booking.code} · Chờ trả cọc`);
+  await expectBookingHeader(booking.code, "Chờ trả cọc");
   const renewalRequests = requests.filter(
     (request) =>
       request.method === "POST" && new URL(request.url).pathname === quotesPath,

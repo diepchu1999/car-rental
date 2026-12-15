@@ -1,3 +1,4 @@
+import { VehiclePhoto } from "../../../shared/components/VehiclePhoto";
 import type { BookingListItem, Quote } from "../api/customer-bookings";
 import "./RentalSummary.css";
 
@@ -44,29 +45,42 @@ export function formatDateTime(value: string | undefined) {
 }
 
 /** Dùng thông tin hiển thị hiện tại và mã nghiệp vụ server trả về (BR-808). */
-export function RentalSummary({ rental }: { rental: Quote | BookingListItem }) {
-  const { vehicle, vehicleCode, branch, startAt, endAt } = rental;
-  const branchCode = "branchCode" in rental ? rental.branchCode : undefined;
+export function RentalSummary({
+  rental,
+  showPhoto = false,
+}: {
+  rental: Quote | BookingListItem;
+  showPhoto?: boolean;
+}) {
+  const { vehicle, vehicleCode } = rental;
   const vehicleName = [vehicle?.make, vehicle?.model].filter(Boolean).join(" ");
   const displayedVehicleCode = vehicle?.code ?? vehicleCode;
 
   return (
     <div className="rental-summary">
       <div className="rental-summary-identity">
-        <span aria-hidden="true" className="rental-summary-icon">
-          <svg
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m3 13 2-5 1-2h12l1 2 2 5v6h-3v-2H6v2H3zm1-1h16m-14 2h2m8 0h2" />
-          </svg>
-        </span>
+        {showPhoto ? (
+          <div className="w-24 shrink-0">
+            <VehiclePhoto
+              alt={vehicleName || displayedVehicleCode || "Xe thuê"}
+            />
+          </div>
+        ) : (
+          <span aria-hidden="true" className="rental-summary-icon">
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m3 13 2-5 1-2h12l1 2 2 5v6h-3v-2H6v2H3zm1-1h16m-14 2h2m8 0h2" />
+            </svg>
+          </span>
+        )}
         <dl className="rental-summary-field">
           <dt>Xe thuê</dt>
           {vehicle ? (
@@ -88,6 +102,21 @@ export function RentalSummary({ rental }: { rental: Quote | BookingListItem }) {
           )}
         </dl>
       </div>
+      <RentalItinerary rental={rental} />
+    </div>
+  );
+}
+
+/** Vé giờ và địa chỉ chi nhánh dùng chung cho thẻ lịch sử và màn chi tiết. */
+export function RentalItinerary({
+  rental,
+}: {
+  rental: Quote | BookingListItem;
+}) {
+  const { branch, startAt, endAt } = rental;
+  const branchCode = "branchCode" in rental ? rental.branchCode : undefined;
+  return (
+    <>
       <div>
         <p className="rental-ticket-zone">Lịch thuê · giờ Việt Nam</p>
         <div className="rental-ticket-shadow">
@@ -129,7 +158,7 @@ export function RentalSummary({ rental }: { rental: Quote | BookingListItem }) {
           )}
         </dl>
       </div>
-    </div>
+    </>
   );
 }
 

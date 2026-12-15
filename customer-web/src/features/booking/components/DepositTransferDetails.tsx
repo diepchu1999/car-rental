@@ -49,35 +49,42 @@ export function DepositTransferDetails({
   }
 
   return (
-    <section className="grid gap-3 rounded-xl border border-line p-4">
-      <h2 className="text-lg font-bold">Thông tin chuyển khoản cọc</h2>
+    <section aria-labelledby="deposit-transfer-title">
+      <h2 id="deposit-transfer-title">Thông tin chuyển khoản cọc</h2>
       {import.meta.env.DEV && (
-        <p className="text-sm font-semibold">
+        <p className="mt-3 text-sm font-semibold text-muted">
           Môi trường thử nghiệm. Không chuyển tiền thật.
         </p>
       )}
-      <dl className="divide-y divide-line">
+      <dl className="mt-2">
         {fields.map(({ label, value, copy }) => (
-          <div
-            key={label}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
-          >
-            <div className="min-w-0">
-              <dt className="text-sm text-muted">{label}</dt>
-              <dd className="font-semibold wrap-anywhere">
-                {value ?? "Chưa có thông tin"}
-              </dd>
-            </div>
-            {copy && (
-              <button
-                className="ui-button"
-                type="button"
-                aria-label={`Sao chép ${label.toLowerCase()}`}
-                onClick={() => void copyValue(label, copy)}
-              >
-                Sao chép
-              </button>
-            )}
+          <div key={label} className="booking-transfer-row">
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="font-semibold tabular-nums wrap-anywhere">
+              {value ?? "Chưa có thông tin"}
+              {copy && (
+                <button
+                  className="booking-copy"
+                  type="button"
+                  aria-label={`Sao chép ${label.toLowerCase()}`}
+                  onClick={() => void copyValue(label, copy)}
+                >
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 8h12v13H8zm8-3V3H4v13h1" />
+                  </svg>
+                </button>
+              )}
+            </dd>
           </div>
         ))}
       </dl>

@@ -3,6 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
 import type { Booking } from "../api/customer-bookings";
 import { depositWasDeclared } from "../booking-status";
+import { BookingArrow, BookingContent } from "./BookingView";
 import { DepositTransferDetails } from "./DepositTransferDetails";
 import { formatDateTime } from "./RentalSummary";
 
@@ -71,103 +72,150 @@ export function PendingBookingPanel({
   }, [remaining, disabled, deadline, onRefresh]);
 
   return (
-    <div className="grid gap-4">
-      <div className="rounded-xl bg-soft p-4">
-        <p className="text-sm font-semibold">Thời gian giữ chỗ còn lại</p>
-        {remaining === null ? (
-          <p>Chưa có thông tin về hạn giữ chỗ.</p>
-        ) : (
-          <>
-            <p
-              role="timer"
-              aria-label="Thời gian giữ chỗ còn lại"
-              className="text-2xl font-semibold tabular-nums"
-            >
-              {formatCountdown(expired ? 0 : remaining)}
-            </p>
-            <p className="text-sm text-muted">
-              Hạn giữ chỗ lúc {formatDateTime(booking.holdExpiresAt)} (giờ Việt
-              Nam)
-            </p>
-          </>
+    <>
+      <section className="booking-hold" aria-labelledby="hold-heading">
+        <span className="booking-clock">
+          <svg
+            aria-hidden="true"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zm-9-5v5l3 2" />
+          </svg>
+        </span>
+        <div>
+          <h2 id="hold-heading">Thời gian giữ chỗ còn lại</h2>
+          <p className="text-sm text-muted">
+            {remaining === null ? (
+              "Chưa có thông tin về hạn giữ chỗ."
+            ) : (
+              <>
+                Hạn giữ chỗ lúc {formatDateTime(booking.holdExpiresAt)} (giờ
+                Việt Nam)
+              </>
+            )}
+          </p>
+        </div>
+        {remaining !== null && (
+          <span role="timer" aria-labelledby="hold-heading">
+            {formatCountdown(expired ? 0 : remaining)}
+          </span>
         )}
-        {expired && (
-          <div className="mt-3 space-y-2">
-            <p>
+      </section>
+      <BookingContent booking={booking}>
+        <div className="booking-transfer">
+          {expired ? (
+            <p className="booking-info bg-warn-bg text-warn-ink" role="status">
               Hạn giữ chỗ đã qua. Vui lòng chờ trạng thái đơn được cập nhật.
             </p>
-            <button
-              type="button"
-              className="ui-button"
+          ) : (
+            <>
+              {declared && (
+                <p className="booking-info bg-ok-bg text-ok-ink">
+                  Đang chờ kế toán đối chiếu.
+                </p>
+              )}
+              {transfer && <DepositTransferDetails transfer={transfer} />}
+              {booking.depositTransfer === null && (
+                <p className="booking-info bg-warn-bg text-warn-ink">
+                  Đơn này chưa có thông tin chuyển khoản cọc.
+                </p>
+              )}
+            </>
+          )}
+          <div className="booking-actions">
+            {expired && (
+              <button
+                type="button"
+                className="ui-button ui-button-primary"
+                disabled={disabled}
+                onClick={onRefresh}
+              >
+                {reading ? "Đang cập nhật…" : "Cập nhật trạng thái"}
+              </button>
+            )}
+            {transfer && !declared && booking.depositStatus === "PENDING" && (
+              <button
+                type="button"
+                className="ui-button ui-button-primary"
+                disabled={disabled}
+                onClick={onDeclare}
+              >
+                Tôi đã chuyển khoản <BookingArrow />
+              </button>
+            )}
+            <CancelBookingDialog
+              code={booking.code}
               disabled={disabled}
-              onClick={onRefresh}
-            >
-              {reading ? "Đang cập nhật…" : "Cập nhật trạng thái"}
-            </button>
+              onCancel={onCancel}
+            />
           </div>
-        )}
-      </div>
-      {declared && (
-        <p className="font-semibold text-accent">Đang chờ kế toán đối chiếu.</p>
-      )}
-      {transfer && <DepositTransferDetails transfer={transfer} />}
-      {booking.depositTransfer === null && (
-        <p className="text-muted">
-          Đơn này chưa có thông tin chuyển khoản cọc.
-        </p>
-      )}
-      <div className="flex flex-wrap gap-3">
-        {transfer && !declared && booking.depositStatus === "PENDING" && (
-          <button
-            type="button"
-            className="ui-button ui-button-primary"
-            disabled={disabled}
-            onClick={onDeclare}
-          >
-            Tôi đã chuyển khoản
-          </button>
-        )}
-        <Dialog.Root>
-          <Dialog.Trigger asChild>
-            <button
-              type="button"
-              className="ui-button ui-button-danger"
-              disabled={disabled}
-            >
-              Huỷ đơn
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="ui-dialog-overlay" />
-            <Dialog.Content className="ui-dialog fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 p-5">
-              <Dialog.Title className="text-lg font-bold">
-                Huỷ đơn {booking.code}?
-              </Dialog.Title>
-              <Dialog.Description>
-                Chỗ giữ xe của đơn sẽ được giải phóng.
-              </Dialog.Description>
-              <div className="flex flex-wrap gap-3">
-                <Dialog.Close asChild>
-                  <button type="button" className="ui-button">
-                    Giữ đơn
-                  </button>
-                </Dialog.Close>
-                <Dialog.Close asChild>
-                  <button
-                    type="button"
-                    className="ui-button ui-button-primary"
-                    disabled={disabled}
-                    onClick={onCancel}
-                  >
-                    Xác nhận huỷ đơn
-                  </button>
-                </Dialog.Close>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      </div>
-      {working && <p role="status">Đang cập nhật đơn thuê…</p>}
-    </div>
+          {working && <p role="status">Đang cập nhật đơn thuê…</p>}
+        </div>
+      </BookingContent>
+    </>
+  );
+}
+
+function CancelBookingDialog({
+  code,
+  disabled,
+  onCancel,
+}: {
+  code?: string;
+  disabled: boolean;
+  onCancel: () => void;
+}) {
+  const keep = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger asChild>
+        <button
+          type="button"
+          className="ui-button ui-button-danger"
+          disabled={disabled}
+        >
+          Huỷ đơn
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="ui-dialog-overlay z-70" />
+        <Dialog.Content
+          className="ui-dialog booking-cancel-dialog fixed top-1/2 left-1/2 z-80 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md -translate-1/2 overflow-y-auto"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            keep.current?.focus();
+          }}
+        >
+          <Dialog.Title>Huỷ đơn {code}?</Dialog.Title>
+          <Dialog.Description className="text-muted">
+            Chỗ giữ xe của đơn sẽ được giải phóng.
+          </Dialog.Description>
+          <div className="booking-actions">
+            <Dialog.Close asChild>
+              <button ref={keep} type="button" className="ui-button">
+                Giữ đơn
+              </button>
+            </Dialog.Close>
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                className="ui-button ui-button-danger"
+                disabled={disabled}
+                onClick={onCancel}
+              >
+                Xác nhận huỷ đơn
+              </button>
+            </Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
