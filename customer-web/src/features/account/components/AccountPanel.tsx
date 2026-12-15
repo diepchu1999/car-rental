@@ -2,6 +2,10 @@ import { accountFields } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useQuery } from "@tanstack/react-query";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
+import {
+  ProfilePage,
+  ProfileSectionHeading,
+} from "../../../shared/components/ProfilePage";
 import { currentAccountQuery } from "../api/current-account";
 
 export function AccountPanel({
@@ -15,21 +19,20 @@ export function AccountPanel({
 }) {
   const account = useQuery(currentAccountQuery(api));
 
+  const fields = account.data ? accountFields(account.data) : [];
+
   return (
-    <section
-      className="ui-card mx-auto max-w-3xl"
-      aria-labelledby="account-title"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 id="account-title" className="ui-title">
-          Tài khoản của tôi
-        </h1>
+    <ProfilePage
+      title="Tài khoản của tôi"
+      description="Thông tin dùng cho các chuyến đi của bạn."
+      action={
         <button className="ui-button" type="button" onClick={onSignOut}>
           Đăng xuất
         </button>
-      </div>
+      }
+    >
       {account.isPending && (
-        <p className="mt-5" role="status">
+        <p className="profile-section" role="status">
           Đang tải thông tin tài khoản…
         </p>
       )}
@@ -41,18 +44,44 @@ export function AccountPanel({
         />
       )}
       {account.isSuccess && (
-        <dl className="mt-6 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
-          {accountFields(account.data).map(({ label, value }) => (
-            <div
-              key={label}
-              className="min-w-0 bg-surface px-4 py-3 wrap-anywhere"
-            >
-              <dt className="mb-1 text-sm text-muted">{label}</dt>
-              <dd className="font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <>
+          <section
+            className="profile-section"
+            aria-labelledby="account-details"
+          >
+            <ProfileSectionHeading
+              icon="account"
+              id="account-details"
+              title="Thông tin tài khoản"
+            />
+            <dl className="profile-fields profile-identity">
+              {fields.slice(0, 4).map(renderField)}
+            </dl>
+          </section>
+          <section className="profile-section" aria-labelledby="account-terms">
+            <ProfileSectionHeading
+              icon="check"
+              id="account-terms"
+              title="Đồng ý điều khoản"
+            />
+            <dl className="profile-fields">
+              {fields.slice(4).map(renderField)}
+            </dl>
+          </section>
+        </>
       )}
-    </section>
+    </ProfilePage>
+  );
+}
+
+function renderField({
+  label,
+  value,
+}: ReturnType<typeof accountFields>[number]) {
+  return (
+    <div key={label}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }

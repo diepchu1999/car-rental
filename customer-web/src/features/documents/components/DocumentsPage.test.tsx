@@ -187,3 +187,36 @@ it("nộp đủ trường CCCD, xem tên ảnh khi preview thất bại rồi đ
     ),
   ).toHaveLength(2);
 });
+
+it("giữ bản GPLX khi trạng thái mới chưa biết và đóng biểu mẫu mà không gửi", async () => {
+  const fetch = vi.fn(async () =>
+    envelope([
+      {
+        documentType: "DRIVER_LICENSE",
+        latestSubmission: {
+          code: "GT-NEW002",
+          status: "FUTURE_STATUS",
+          documentType: "DRIVER_LICENSE",
+        },
+        activeVerifiedSubmission: {
+          code: "GT-OLD002",
+          status: "VERIFIED",
+          documentType: "DRIVER_LICENSE",
+        },
+      },
+    ]),
+  );
+  show(fetch);
+  await screen.findByText("Chưa rõ trạng thái");
+  expect(screen.getByText("GT-OLD002")).toBeTruthy();
+  expect(screen.getByText(/Bản đã xác minh chưa có ngày cấp/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Nộp bản GPLX mới" }));
+  fireEvent.change(screen.getByLabelText("Số GPLX"), {
+    target: { value: "00123" },
+  });
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Đóng biểu mẫu" }));
+  expect(screen.queryByLabelText("Số GPLX")).toBeNull();
+  expect(screen.getByText("GT-NEW002")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

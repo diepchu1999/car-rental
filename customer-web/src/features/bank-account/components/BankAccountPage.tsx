@@ -5,6 +5,10 @@ import type { FormEvent } from "react";
 import { useFormAction } from "../../../lib/use-form-action";
 import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
+import {
+  ProfilePage,
+  ProfileSectionHeading,
+} from "../../../shared/components/ProfilePage";
 import { useInputValidation } from "../../../shared/components/useInputValidation";
 import {
   bankAccountKey,
@@ -50,20 +54,27 @@ function BankAccountForm({
   }
 
   return (
-    <form onSubmit={save} autoComplete="off" noValidate>
+    <form
+      className="mt-6 border-t border-line pt-5"
+      onSubmit={save}
+      autoComplete="off"
+      noValidate
+    >
       <fieldset disabled={action.working} className="grid min-w-0 gap-4">
-        {fieldNames.map((key) => (
-          <label className="ui-field" key={key}>
-            {bankFields[key]}
-            <input
-              name={key}
-              defaultValue={current?.[key] ?? ""}
-              autoComplete="off"
-              spellCheck={false}
-              required
-            />
-          </label>
-        ))}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {fieldNames.map((key) => (
+            <label className="ui-field last:col-span-full" key={key}>
+              {bankFields[key]}
+              <input
+                name={key}
+                defaultValue={current?.[key] ?? ""}
+                autoComplete="off"
+                spellCheck={false}
+                required
+              />
+            </label>
+          ))}
+        </div>
         {validation.issue ? (
           <NoticeNotification
             message={validation.issue.message}
@@ -116,19 +127,20 @@ export function BankAccountPage({
   }
 
   return (
-    <section
-      className="ui-card mx-auto max-w-2xl"
-      aria-labelledby="bank-account-title"
+    <ProfilePage
+      title="Tài khoản ngân hàng"
+      description="Khoản hoàn tiền sẽ chuyển về tài khoản đã đăng ký."
     >
-      <h1 id="bank-account-title" className="ui-title">
-        Tài khoản ngân hàng
-      </h1>
-      <p className="mt-3 text-muted">
-        Khoản hoàn tiền sẽ chuyển về tài khoản đã đăng ký.
-      </p>
-      <div className="mt-5 grid gap-4">
+      <section className="profile-section" aria-labelledby="bank-details">
+        <ProfileSectionHeading
+          icon="bank"
+          title="Tài khoản nhận tiền hoàn"
+          id="bank-details"
+        />
         {account.isPending && (
-          <p role="status">Đang tải tài khoản ngân hàng…</p>
+          <p className="mt-5" role="status">
+            Đang tải tài khoản ngân hàng…
+          </p>
         )}
         {saved && (
           <NoticeNotification
@@ -154,22 +166,22 @@ export function BankAccountPage({
           ) : (
             <>
               {account.data === null ? (
-                <p>Bạn chưa đăng ký tài khoản ngân hàng.</p>
+                <p className="mt-5 text-muted">
+                  Bạn chưa đăng ký tài khoản ngân hàng.
+                </p>
               ) : (
-                <dl className="grid gap-3 rounded-xl bg-surface p-4">
+                <dl className="profile-fields profile-bank">
                   {fieldNames.map((key) => (
                     <div key={key}>
-                      <dt className="text-sm text-muted">{bankFields[key]}</dt>
-                      <dd className="font-semibold wrap-anywhere">
-                        {account.data?.[key] ?? "Chưa có"}
-                      </dd>
+                      <dt>{bankFields[key]}</dt>
+                      <dd>{account.data?.[key] ?? "Chưa có"}</dd>
                     </div>
                   ))}
                 </dl>
               )}
               <button
                 type="button"
-                className="ui-button ui-button-primary justify-self-start"
+                className="ui-button ui-button-primary mt-6"
                 onClick={() => {
                   setSaved(false);
                   setEditing(true);
@@ -181,7 +193,7 @@ export function BankAccountPage({
               </button>
             </>
           ))}
-      </div>
-    </section>
+      </section>
+    </ProfilePage>
   );
 }

@@ -62,13 +62,13 @@ export function DocumentForm({
 
   return (
     <form
-      className="mt-5 border-t border-line pt-5"
+      className="mt-6 border-t border-dashed border-line pt-5"
       onSubmit={submit}
       autoComplete="off"
       noValidate
     >
       <fieldset disabled={action.working} className="grid min-w-0 gap-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="ui-field">
             {isIdentityCard ? "Số CCCD" : "Số GPLX"}
             <input
@@ -107,11 +107,11 @@ export function DocumentForm({
           </label>
         </div>
         {!isIdentityCard && (
-          <label className="flex min-h-11 items-center gap-2 font-semibold">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
             <input
               name="automaticOnly"
               type="checkbox"
-              className="size-4 accent-accent"
+              className="size-4 shrink-0 accent-accent"
             />{" "}
             GPLX chỉ cho phép lái xe số tự động
           </label>

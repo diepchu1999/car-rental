@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef } from "react";
 import {
   BrowserRouter,
   Link,
+  NavLink,
+  Outlet,
   Route,
   Routes,
   matchPath,
@@ -20,6 +22,7 @@ import { DocumentsPage } from "../features/documents/components/DocumentsPage";
 import { SearchPage } from "../features/search/components/SearchPage";
 import { takeReturnPath, withReturnPath } from "../lib/return-path";
 import { ErrorNotification } from "../shared/components/Notification";
+import { ProfileIcon, SystemPanel } from "../shared/components/ProfilePage";
 import { AppHeader } from "./AppHeader";
 
 const privatePageTitles = [
@@ -48,6 +51,31 @@ function PageTitle({ signedIn }: { signedIn: boolean }) {
   return null;
 }
 
+function ProfileLayout() {
+  return (
+    <div className="profile-layout">
+      <nav className="profile-nav" aria-label="Hồ sơ khách thuê">
+        <p className="mb-2 hidden px-2.5 text-sm font-semibold text-muted min-[801px]:block">
+          Hồ sơ khách thuê
+        </p>
+        <NavLink to="/tai-khoan" end>
+          <ProfileIcon name="account" />
+          Tài khoản của tôi
+        </NavLink>
+        <NavLink to="/giay-to" end>
+          <ProfileIcon name="document" />
+          Giấy tờ
+        </NavLink>
+        <NavLink to="/tai-khoan-ngan-hang" end>
+          <ProfileIcon name="bank" />
+          Tài khoản ngân hàng
+        </NavLink>
+      </nav>
+      <Outlet />
+    </div>
+  );
+}
+
 function Login({
   onSignIn,
   working,
@@ -56,20 +84,20 @@ function Login({
   working: boolean;
 }) {
   return (
-    <section className="ui-card mx-auto max-w-md" aria-labelledby="login-title">
-      <h1 id="login-title" className="ui-title">
-        Đăng nhập
-      </h1>
-      <p className="mt-3 text-muted">Dùng số điện thoại để nhận mã xác minh.</p>
+    <SystemPanel
+      state="login"
+      title="Đăng nhập"
+      description="Dùng số điện thoại để nhận mã xác minh."
+    >
       <button
         type="button"
-        className="ui-button ui-button-primary mt-6 w-full"
+        className="ui-button ui-button-primary"
         disabled={working}
         onClick={onSignIn}
       >
-        Đăng nhập bằng số điện thoại
+        Đăng nhập bằng số điện thoại <ProfileIcon name="arrow" />
       </button>
-    </section>
+    </SystemPanel>
   );
 }
 
@@ -81,7 +109,7 @@ function AuthCallback() {
     handled.current = true;
     void navigate(takeReturnPath(), { replace: true });
   }, [navigate]);
-  return <p role="status">Đang trở về trang trước…</p>;
+  return <SystemPanel state="loading" title="Đang trở về trang trước…" />;
 }
 
 /** Khung dùng chung của app khách, giữ tìm xe công khai và phục hồi phiên đúng client. */
@@ -94,7 +122,7 @@ export function App({ services }: { services: WebServices }) {
   if (session.status === "checking") {
     return (
       <main className="app-main">
-        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+        <SystemPanel state="loading" title="Đang kiểm tra phiên đăng nhập…" />
       </main>
     );
   }
@@ -116,20 +144,30 @@ export function App({ services }: { services: WebServices }) {
         {session.error !== null && <ErrorNotification error={session.error} />}
         <Routes>
           <Route index element={<SearchPage api={services.api} />} />
-          <Route
-            path="/tai-khoan"
-            element={
-              signedIn ? (
+          <Route element={signedIn ? <ProfileLayout /> : login}>
+            <Route
+              path="/tai-khoan"
+              element={
                 <AccountPanel
                   api={services.api}
                   onSignOut={session.signOut}
                   onSignIn={session.signIn}
                 />
-              ) : (
-                login
-              )
-            }
-          />
+              }
+            />
+            <Route
+              path="/giay-to"
+              element={
+                <DocumentsPage api={services.api} onSignIn={session.signIn} />
+              }
+            />
+            <Route
+              path="/tai-khoan-ngan-hang"
+              element={
+                <BankAccountPage api={services.api} onSignIn={session.signIn} />
+              }
+            />
+          </Route>
           <Route
             path="/bao-gia/:code?"
             element={
@@ -163,36 +201,15 @@ export function App({ services }: { services: WebServices }) {
               )
             }
           />
-          <Route
-            path="/giay-to"
-            element={
-              signedIn ? (
-                <DocumentsPage api={services.api} onSignIn={session.signIn} />
-              ) : (
-                login
-              )
-            }
-          />
-          <Route
-            path="/tai-khoan-ngan-hang"
-            element={
-              signedIn ? (
-                <BankAccountPage api={services.api} onSignIn={session.signIn} />
-              ) : (
-                login
-              )
-            }
-          />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route
             path="*"
             element={
-              <section className="ui-card">
-                <h1 className="ui-title">Không tìm thấy trang</h1>
-                <Link to="/" className="ui-button ui-button-primary mt-6">
-                  Về trang tìm xe
+              <SystemPanel state="notFound" title="Không tìm thấy trang">
+                <Link to="/" className="ui-button ui-button-primary">
+                  Về trang tìm xe <ProfileIcon name="arrow" />
                 </Link>
-              </section>
+              </SystemPanel>
             }
           />
         </Routes>

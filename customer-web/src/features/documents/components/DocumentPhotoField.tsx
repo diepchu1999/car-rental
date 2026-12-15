@@ -58,7 +58,7 @@ export function DocumentPhotoField({
   const [error, setError] = useState<unknown>(null);
 
   return (
-    <div className="grid min-w-0 content-start gap-2">
+    <div className="grid min-w-0 content-start gap-2 rounded-lg border border-dashed border-line-strong p-3">
       <label className="ui-field">
         {label}
         <input
@@ -66,7 +66,7 @@ export function DocumentPhotoField({
           accept={acceptedDocumentImages}
           required
           aria-invalid={error !== null || undefined}
-          className="block file:mr-3 file:rounded-sm file:border-0 file:bg-soft file:px-2 file:py-1 file:text-sm file:font-semibold file:text-accent"
+          className="block cursor-pointer border-0 p-0 text-sm file:mr-2 file:min-h-11 file:cursor-pointer file:rounded-md file:bg-soft file:px-3 file:font-semibold file:text-accent"
           onChange={(event) => {
             const input = event.currentTarget;
             const file = input.files?.[0];
