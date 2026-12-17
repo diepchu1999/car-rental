@@ -153,6 +153,12 @@ Mục này chỉ áp dụng cho `customer-web`; `admin-web` giữ Ant Design (§
 **Component chỉ dùng tên token**, không viết mã màu. Mỗi token là một biến CSS; Tailwind đọc biến qua `@theme inline`.
 Ngoại lệ duy nhất là file logo SVG (§9.10).
 
+**Không dùng màu mặc định của Tailwind** (thêm 17/12/2026) — `bg-white`, `text-gray-500`, `border-black`… cũng là
+màu viết thẳng, chỉ đổi tên.
+- `@theme` đặt `--color-*: initial`, nên app chỉ còn màu token.
+- `customer-web/src/app/theme.test.ts` canh cả mã màu (hex, `rgb()`, `hsl()`) lẫn class màu mặc định trong mọi file
+  `.ts`, `.tsx`, `.css`, trừ file token và file test.
+
 Bản HTML còn khoảng 70 mã màu viết thẳng ngoài 15 biến của nó. Khi làm React **gom hết về bảng dưới**. Màu nào
 không xếp được vào token nào thì đề xuất token mới, kèm tỷ lệ tương phản; không viết thẳng.
 
@@ -278,6 +284,7 @@ Hai họ chữ, cả hai đủ dấu tiếng Việt:
 | Thẻ xe ở kết quả | Trái: ảnh 4:3 hoặc khối chưa có ảnh (§9.6). Giữa: tên xe; số chỗ · hộp số · nhiên liệu; nhãn "Miễn thế chấp" nền `ok-bg`; chi nhánh, địa chỉ, khoảng cách. Phải, ngăn bằng nét đứt: tổng tiền thuê, dòng "Tiền thuê cả kỳ · chưa gồm bảo hiểm" (BR-126), liên kết "Xem giá" |
 | Ghim bản đồ | Nhãn bo 7px có đuôi nhọn, **chỉ ghi tên chi nhánh**. Đang chọn: nền `accent`, chữ `on-accent`; còn lại: nền `surface`, chữ `accent`, viền `line-strong` |
 | Hộp thoại | Nền `surface`, bo 14px, `shadow-ticket`, phủ `backdrop`. Nút an toàn ("Giữ đơn") nhận focus đầu tiên |
+| Thông báo nổi | Lỗi và kết quả thao tác (Tech Owner chốt 14/12/2026). Xếp chồng ở góc phải dưới header; điện thoại thì trải ngang. **Lỗi:** `role="alert"`, nằm đến khi khách đóng; câu lấy từ bảng lỗi `web-shared`, kèm mã truy vết. **Thành công:** `role="status"`, tự ẩn sau 6 giây, dừng đếm khi rê chuột hoặc focus. Nút đóng 44px; đóng xong focus về chỗ cũ. Nút hành động ("Thử lại", "Đăng nhập lại", "Đăng ký tài khoản ngân hàng") nằm trong thông báo, đóng thông báo thì nút ở lại tại chỗ. Lỗi nhập liệu cũng dùng thông báo nổi và đưa focus về ô cần sửa |
 | Icon | Dạng nét: khung 24, nét 2px, đầu và góc tròn, kế thừa màu chữ. Icon trang trí thì `aria-hidden` |
 
 ### 9.6 Ảnh xe (BR-019)
