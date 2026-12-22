@@ -1,19 +1,31 @@
 import type { WebServices } from "@car-rental/web-shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
+import {
+  ProfilePage,
+  ProfileIcon,
+  ProfileSectionHeading,
+} from "../../../shared/components/ProfilePage";
 import { documentsKey, listDocuments } from "../api/customer-documents";
 import { rejectionMessage } from "../rejection-guidance";
 import { documentLabels } from "../types";
 import type { DocumentHead, DocumentStatus, DocumentType } from "../types";
 import { DocumentForm } from "./DocumentForm";
 
-const statusLabels = {
-  PENDING: "Chờ xác minh",
-  VERIFIED: "Đã xác minh",
-  REJECTED: "Bị từ chối",
-  SUPERSEDED: "Đã được thay bằng bản khác",
-} satisfies Record<NonNullable<DocumentStatus["status"]>, string>;
+const statuses = {
+  PENDING: { label: "Chờ xác minh", color: "bg-warn-bg text-warn-ink" },
+  VERIFIED: { label: "Đã xác minh", color: "bg-ok-bg text-ok-ink" },
+  REJECTED: { label: "Bị từ chối", color: "bg-danger-bg text-danger" },
+  SUPERSEDED: {
+    label: "Đã được thay bằng bản khác",
+    color: "bg-neutral-bg text-neutral-ink",
+  },
+} satisfies Record<
+  NonNullable<DocumentStatus["status"]>,
+  { label: string; color: string }
+>;
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short",
@@ -27,24 +39,24 @@ function documentDate(value?: string | null) {
 
 function DocumentMetadata({ entry }: { entry: DocumentStatus }) {
   return (
-    <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+    <dl className="profile-fields">
       <div>
-        <dt className="text-muted">Mã hồ sơ</dt>
-        <dd className="font-semibold">{entry.code ?? "Chưa có"}</dd>
+        <dt>Mã hồ sơ</dt>
+        <dd>{entry.code ?? "Chưa có"}</dd>
       </div>
       <div>
-        <dt className="text-muted">Ngày nộp</dt>
-        <dd className="font-semibold">{documentDate(entry.submittedAt)}</dd>
+        <dt>Ngày nộp</dt>
+        <dd>{documentDate(entry.submittedAt)}</dd>
       </div>
       {entry.documentType === "DRIVER_LICENSE" && (
         <div>
-          <dt className="text-muted">Ngày cấp</dt>
-          <dd className="font-semibold">{documentDate(entry.issuedOn)}</dd>
+          <dt>Ngày cấp</dt>
+          <dd>{documentDate(entry.issuedOn)}</dd>
         </div>
       )}
       <div>
-        <dt className="text-muted">Ngày hết hạn</dt>
-        <dd className="font-semibold">{documentDate(entry.expiresOn)}</dd>
+        <dt>Ngày hết hạn</dt>
+        <dd>{documentDate(entry.expiresOn)}</dd>
       </div>
     </dl>
   );
@@ -54,22 +66,31 @@ function Versions({ head }: { head?: DocumentHead }) {
   const latest = head?.latestSubmission;
   const active = head?.activeVerifiedSubmission;
   const hasEarlierVerified = active && active.code !== latest?.code;
+  const badge =
+    latest?.status && Object.hasOwn(statuses, latest.status)
+      ? statuses[latest.status]
+      : {
+          label: "Chưa rõ trạng thái",
+          color: "bg-neutral-bg text-neutral-ink",
+        };
   return (
-    <div className="mt-4 grid gap-3">
+    <div className="mt-5 grid min-w-0 gap-5">
       {latest ? (
-        <div className="rounded-xl bg-surface p-4">
-          <h3 className="font-semibold">Bản nộp mới nhất</h3>
-          <p className="text-sm font-semibold text-accent-strong">
-            {latest.status && Object.hasOwn(statusLabels, latest.status)
-              ? statusLabels[latest.status]
-              : "Chưa rõ trạng thái"}
-          </p>
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <h3 className="font-sans font-semibold">Bản nộp mới nhất</h3>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[0.8125rem] font-semibold ${badge.color}`}
+            >
+              {badge.label}
+            </span>
+          </div>
           <DocumentMetadata entry={latest} />
           {latest.status === "REJECTED" && (
-            <div className="mt-3 grid gap-1 rounded-lg border border-line bg-white p-3">
+            <div className="mt-5 grid gap-2 rounded-r-lg border-l-3 border-danger bg-danger-bg p-4 text-danger">
               <p>{rejectionMessage(latest.rejectionCode)}</p>
               {latest.rejectionNote && (
-                <p className="text-sm whitespace-pre-wrap wrap-anywhere text-muted">
+                <p className="text-sm whitespace-pre-wrap wrap-anywhere text-ink">
                   {latest.rejectionNote}
                 </p>
               )}
@@ -80,8 +101,11 @@ function Versions({ head }: { head?: DocumentHead }) {
         <p className="text-sm text-muted">Bạn chưa nộp giấy tờ này.</p>
       )}
       {hasEarlierVerified && (
-        <div className="rounded-xl border border-line p-4">
-          <h3 className="font-semibold">Bản cũ đã xác minh</h3>
+        <div className="rounded-r-lg border-l-3 border-accent bg-soft p-4">
+          <h3 className="flex items-center gap-2 font-sans font-semibold">
+            <ProfileIcon name="check" />
+            Bản cũ đã xác minh
+          </h3>
           <DocumentMetadata entry={active} />
           <p className="mt-2 text-sm text-muted">
             Bản này vẫn dùng được đến khi bản mới được xác minh hoặc đến ngày
@@ -117,29 +141,28 @@ export function DocumentsPage({
   });
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="customer-title">Giấy tờ</h1>
-        {documents.isSuccess && (
+    <ProfilePage
+      title="Giấy tờ"
+      description="Nộp giấy tờ của bạn và theo dõi kết quả xác minh."
+      action={
+        documents.isSuccess && (
           <button
             type="button"
-            className="customer-button"
+            className="ui-button"
             disabled={documents.isFetching}
             onClick={() => void documents.refetch()}
           >
-            Cập nhật trạng thái
+            <ProfileIcon name="refresh" /> Cập nhật trạng thái
           </button>
-        )}
-      </div>
-      {documents.isPending && <p role="status">Đang tải trạng thái giấy tờ…</p>}
-      {notice && (
-        <p
-          role="status"
-          className="rounded-xl bg-soft p-3 font-semibold text-accent-strong"
-        >
-          {notice}
+        )
+      }
+    >
+      {documents.isPending && (
+        <p role="status" className="profile-section">
+          Đang tải trạng thái giấy tờ…
         </p>
       )}
+      {notice && <NoticeNotification message={notice} tone="success" />}
       {documents.isError && (
         <PrivateApiError
           error={documents.error}
@@ -157,28 +180,30 @@ export function DocumentsPage({
           return (
             <section
               key={type}
-              className="customer-card sm:p-6"
+              className="profile-section"
               aria-labelledby={`document-${type}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id={`document-${type}`} className="text-xl font-bold">
-                  {documentLabels[type]}
-                </h2>
+              <ProfileSectionHeading
+                icon={type === "IDENTITY_CARD" ? "document" : "car"}
+                id={`document-${type}`}
+                title={documentLabels[type]}
+              >
                 {editing === null && (
                   <button
                     type="button"
-                    className="customer-button"
+                    className="ui-button"
                     onClick={() => {
                       setEditing(type);
                       setNotice("");
                     }}
                   >
+                    <ProfileIcon name="upload" />
                     {head?.latestSubmission
                       ? `Nộp bản ${label} mới`
                       : `Nộp ${label}`}
                   </button>
                 )}
-              </div>
+              </ProfileSectionHeading>
               <Versions head={head} />
               {open && (
                 <DocumentForm
@@ -200,6 +225,6 @@ export function DocumentsPage({
             </section>
           );
         })}
-    </div>
+    </ProfilePage>
   );
 }

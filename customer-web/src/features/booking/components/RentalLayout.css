@@ -1,0 +1,117 @@
+.rental-page {
+  display: grid;
+  gap: clamp(1rem, 2.1vw, 1.875rem);
+  max-width: 70rem;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.rental-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin-bottom: 0.375rem;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.rental-back:hover {
+  text-decoration: underline;
+}
+
+.rental-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rental-heading > div {
+  min-width: 0;
+}
+
+.rental-reference {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rental-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.625rem;
+  border-radius: 6px;
+  background: var(--neutral-bg);
+  color: var(--neutral-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.rental-badge::before {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.rental-content {
+  display: grid;
+  align-items: start;
+  gap: clamp(1rem, 2.1vw, 1.875rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 801px) {
+  .rental-content {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.94fr);
+  }
+}
+
+.rental-skeleton {
+  margin-top: 0.75rem;
+}
+
+.rental-skeleton > div {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+}
+
+.rental-skeleton span {
+  display: block;
+  height: 0.875rem;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.rental-skeleton > div:first-child span:first-child,
+.rental-skeleton > div:last-child span:first-child {
+  width: 46%;
+  height: 1.75rem;
+}
+
+.rental-skeleton > div:first-child span:nth-child(2) {
+  height: 7rem;
+}
+
+.rental-skeleton span:last-child {
+  width: 72%;
+}
+
+.rental-badge[data-tone="ok"] {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.rental-badge[data-tone="warn"] {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useFormAction } from "../../../lib/use-form-action";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
 import {
   createBooking,
@@ -12,7 +13,9 @@ import {
 } from "../api/customer-bookings";
 import type { Quote } from "../api/customer-bookings";
 import { repeatQuoteSelection, searchReturnPath } from "../quote-selection";
-import { RentalPriceBreakdown, RentalSummary } from "./RentalSummary";
+import { QuoteHeading } from "./QuoteHeading";
+import { RentalPriceBreakdown } from "./RentalPriceBreakdown";
+import { RentalSummary } from "./RentalSummary";
 
 function useQuoteExpired(expiresAt: string | undefined) {
   const deadline = Date.parse(expiresAt ?? "");
@@ -90,81 +93,114 @@ export function QuoteOffer({
     });
   }
 
+  const renewAction = replacement && (
+    <button
+      type="button"
+      className="ui-button ui-button-primary"
+      disabled={renewal.working}
+      onClick={renew}
+    >
+      {renewal.working ? "Đang tạo báo giá…" : "Tạo báo giá mới"}
+    </button>
+  );
+  const bookAction = !needsNewQuote && !bookingBlocked && (
+    <button
+      type="button"
+      className="ui-button ui-button-primary"
+      disabled={booking.working}
+      onClick={book}
+    >
+      {booking.working
+        ? "Đang đặt xe…"
+        : pendingConflict
+          ? "Thử đặt xe lại"
+          : "Đặt xe"}
+    </button>
+  );
+  const searchAction = (
+    <Link className="ui-button" to={searchPath}>
+      {failure === "VEHICLE_NOT_AVAILABLE"
+        ? "Tìm xe khác cùng khung giờ"
+        : "Về trang tìm xe"}
+    </Link>
+  );
+  const searchIsRecovery =
+    failure === "VEHICLE_NOT_AVAILABLE" || failure === "IDEMPOTENCY_KEY_REUSED";
+  const valid =
+    Number.isFinite(Date.parse(quote.expiresAt ?? "")) &&
+    !expired &&
+    !needsNewQuote &&
+    !bookingBlocked &&
+    !needsDocuments;
+
   return (
     <>
-      <RentalSummary rental={quote} />
-      <RentalPriceBreakdown rental={quote} />
-      <p className="text-sm text-muted">Số tiền cọc hiện sau khi tạo đơn.</p>
-      {booking.error !== null && (
-        <PrivateApiError error={booking.error} onSignIn={onSignIn} />
-      )}
-      {renewal.error !== null && (
-        <PrivateApiError error={renewal.error} onSignIn={onSignIn} />
-      )}
-      {needsNewQuote && failure !== "QUOTE_EXPIRED" && (
-        <p className="font-semibold" role="status">
-          Báo giá đã hết hạn.
-        </p>
-      )}
-      {pendingConflict && pending.isFetching && (
-        <p role="status">Đang tìm đơn chờ trả cọc…</p>
-      )}
-      {pendingConflict && pending.isError && (
-        <PrivateApiError
-          error={pending.error}
-          onSignIn={onSignIn}
-          onRetry={() => void pending.refetch()}
-        />
-      )}
-      {pendingConflict && pending.data === null && (
-        <p role="status">Không tìm thấy đơn đang chờ trả cọc.</p>
-      )}
-      <div className="flex flex-wrap gap-3">
-        {pendingConflict &&
-          pending.data &&
-          !pending.isFetching &&
-          !pending.isError && (
-            <Link
-              className="customer-button customer-button-primary"
-              to={`/don-cua-toi/${encodeURIComponent(pending.data)}`}
-            >
-              Mở đơn đang chờ trả cọc
-            </Link>
+      <QuoteHeading
+        search={search}
+        code={quote.code ?? code}
+        valid={valid}
+        back={failure !== "IDEMPOTENCY_KEY_REUSED"}
+      />
+      <div className="rental-content">
+        <RentalSummary rental={quote} />
+        <RentalPriceBreakdown rental={quote}>
+          <p className="quote-payment-note">
+            Số tiền cọc hiện sau khi tạo đơn.
+          </p>
+          {booking.error === null && bookAction && (
+            <div className="quote-primary">{bookAction}</div>
           )}
-        {needsDocuments && (
-          <Link className="customer-button" to="/giay-to">
-            Về Giấy tờ
-          </Link>
-        )}
-        {needsNewQuote && replacement && (
-          <button
-            type="button"
-            className="customer-button customer-button-primary"
-            disabled={renewal.working}
-            onClick={renew}
-          >
-            {renewal.working ? "Đang tạo báo giá…" : "Tạo báo giá mới"}
-          </button>
-        )}
-        {!needsNewQuote && !bookingBlocked && (
-          <button
-            type="button"
-            className="customer-button customer-button-primary"
-            disabled={booking.working}
-            onClick={book}
-          >
-            {booking.working
-              ? "Đang đặt xe…"
-              : pendingConflict
-                ? "Thử đặt xe lại"
-                : "Đặt xe"}
-          </button>
-        )}
-        <Link className="customer-button" to={searchPath}>
-          {failure === "VEHICLE_NOT_AVAILABLE"
-            ? "Tìm xe khác cùng khung giờ"
-            : "Về trang tìm xe"}
-        </Link>
+          <div className="quote-feedback">
+            {booking.error !== null && renewal.error === null && (
+              <PrivateApiError error={booking.error} onSignIn={onSignIn}>
+                {pendingConflict &&
+                  pending.data &&
+                  !pending.isFetching &&
+                  !pending.isError && (
+                    <Link
+                      className="ui-button ui-button-primary"
+                      to={`/don-cua-toi/${encodeURIComponent(pending.data)}`}
+                    >
+                      Mở đơn đang chờ trả cọc
+                    </Link>
+                  )}
+                {needsDocuments && (
+                  <Link className="ui-button" to="/giay-to">
+                    Về Giấy tờ
+                  </Link>
+                )}
+                {failure === "QUOTE_EXPIRED" && renewAction}
+                {bookAction}
+                {searchIsRecovery && searchAction}
+              </PrivateApiError>
+            )}
+            {renewal.error !== null && (
+              <PrivateApiError error={renewal.error} onSignIn={onSignIn}>
+                {renewAction}
+              </PrivateApiError>
+            )}
+            {needsNewQuote &&
+              failure !== "QUOTE_EXPIRED" &&
+              renewal.error === null && (
+                <NoticeNotification message="Báo giá đã hết hạn." tone="error">
+                  {renewAction}
+                </NoticeNotification>
+              )}
+            {pendingConflict && pending.isFetching && (
+              <p role="status">Đang tìm đơn chờ trả cọc…</p>
+            )}
+            {pendingConflict && pending.isError && (
+              <PrivateApiError
+                error={pending.error}
+                onSignIn={onSignIn}
+                onRetry={() => void pending.refetch()}
+              />
+            )}
+            {pendingConflict && pending.data === null && (
+              <p role="status">Không tìm thấy đơn đang chờ trả cọc.</p>
+            )}
+          </div>
+        </RentalPriceBreakdown>
       </div>
     </>
   );

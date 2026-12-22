@@ -1,11 +1,19 @@
-import { ErrorPanel } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { ErrorNotification } from "../../../shared/components/Notification";
 import { searchVehicles } from "../api/search-vehicles";
-import { readSearchQuery } from "../search-criteria";
+import {
+  readRentalPeriod,
+  readSearchQuery,
+  rentalPeriodError,
+  vietnamMidnight,
+} from "../search-criteria";
 import type { SearchBranch, SearchQuery, SearchVehicle } from "../types";
 import { SearchForm } from "./SearchForm";
+import { SearchGuide } from "./SearchGuide";
+import "./SearchPage.css";
 import { SearchResults } from "./SearchResults";
 
 function parseCriteria(params: URLSearchParams) {
@@ -16,7 +24,21 @@ function parseCriteria(params: URLSearchParams) {
   } catch (failure) {
     error = failure;
   }
-  return { query, error };
+  return { query, error, initialPeriod: readRentalPeriod(params) };
+}
+
+function useVietnamToday() {
+  const [today, setToday] = useState(vietnamMidnight);
+  useEffect(() => {
+    const tomorrow = vietnamMidnight(today.getTime());
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const timer = window.setTimeout(
+      () => setToday(vietnamMidnight()),
+      tomorrow.getTime() - Date.now(),
+    );
+    return () => window.clearTimeout(timer);
+  }, [today]);
+  return today;
 }
 
 function resultItems(items: readonly SearchVehicle[]) {
@@ -33,7 +55,14 @@ function resultItems(items: readonly SearchVehicle[]) {
 export function SearchPage({ api }: { api: WebServices["api"] }) {
   const [params, setSearchParams] = useSearchParams();
   const key = params.toString();
-  const { query, error: criteriaError } = parseCriteria(params);
+  const today = useVietnamToday();
+  const {
+    query: requested,
+    error: criteriaError,
+    initialPeriod,
+  } = useMemo(() => parseCriteria(params), [params]);
+  // URL cũ hoặc đảo ngày cũng phải qua kiểm tra trước lần tìm tự động.
+  const query = rentalPeriodError(initialPeriod, today) ? null : requested;
   const results = useInfiniteQuery({
     queryKey: ["public", "vehicles", query],
     enabled: query !== null,
@@ -61,37 +90,53 @@ export function SearchPage({ api }: { api: WebServices["api"] }) {
 
   return (
     <div className="grid gap-6">
-      <h1 className="customer-title">Tìm xe</h1>
       <SearchForm
         key={key}
         initial={params}
+        initialPeriod={initialPeriod}
+        today={today}
         branches={[...branches.values()]}
+        query={query}
         onSearch={submit}
-      />
-      {criteriaError !== undefined && <ErrorPanel error={criteriaError} />}
-      {query !== null && (
-        <section aria-labelledby="search-results-title" className="grid gap-4">
-          <h2
-            id="search-results-title"
-            className="text-2xl font-bold tracking-tight"
-          >
-            Kết quả tìm xe
-          </h2>
-          {results.isPending && <p role="status">Đang tìm xe…</p>}
-          {results.isError && <ErrorPanel error={results.error} />}
-          {results.data && <SearchResults vehicles={vehicles} criteria={key} />}
-          {results.hasNextPage && (
+      >
+        {results.isPending && (
+          <>
+            <p role="status">Đang tìm xe…</p>
+            <div className="search-skeleton" aria-hidden="true">
+              <div />
+              <div />
+              <div />
+            </div>
+          </>
+        )}
+        {results.isError && (
+          <ErrorNotification error={results.error}>
             <button
               type="button"
-              className="customer-button justify-self-center"
+              className="ui-button"
               disabled={results.isFetching}
-              onClick={() => void results.fetchNextPage()}
+              onClick={() => void results.refetch()}
             >
-              {results.isFetchingNextPage ? "Đang tải thêm…" : "Xem thêm xe"}
+              Thử lại
             </button>
-          )}
-        </section>
+          </ErrorNotification>
+        )}
+        {results.data && <SearchResults vehicles={vehicles} criteria={key} />}
+        {results.hasNextPage && (
+          <button
+            type="button"
+            className="ui-button mt-4"
+            disabled={results.isFetching}
+            onClick={() => void results.fetchNextPage()}
+          >
+            {results.isFetchingNextPage ? "Đang tải thêm…" : "Xem thêm xe"}
+          </button>
+        )}
+      </SearchForm>
+      {criteriaError !== undefined && (
+        <ErrorNotification error={criteriaError} />
       )}
+      {query === null && <SearchGuide />}
     </div>
   );
 }

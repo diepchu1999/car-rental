@@ -69,12 +69,20 @@ it("đăng ký, thay thế và đọc lại số tài khoản giữ nguyên các
   });
   fireEvent.click(screen.getByRole("button", { name: "Lưu tài khoản" }));
   await screen.findByText(sample.accountNumber);
+  const saved = screen.getByRole("status");
+  expect(saved.textContent).toBe("Đã lưu tài khoản ngân hàng.");
+  expect(view.container.contains(saved)).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+  expect(screen.queryByRole("status")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Cập nhật tài khoản" }));
   fireEvent.change(screen.getByLabelText("Số tài khoản"), {
     target: { value: "0000999" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Lưu tài khoản" }));
   await screen.findByText("0000999");
+  expect(screen.getByRole("status").textContent).toBe(
+    "Đã lưu tài khoản ngân hàng.",
+  );
   expect(current).toEqual({ ...sample, accountNumber: "0000999" });
   view.unmount();
   show(fetch);
@@ -92,7 +100,7 @@ it("lưu tài khoản lỗi để nguyên biểu mẫu và giữ tài khoản c�
         { status: 400 },
       ),
     );
-  show(fetch);
+  const view = show(fetch);
   fireEvent.click(
     await screen.findByRole("button", { name: "Cập nhật tài khoản" }),
   );
@@ -100,10 +108,37 @@ it("lưu tài khoản lỗi để nguyên biểu mẫu và giữ tài khoản c�
     target: { value: "0000900" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Lưu tài khoản" }));
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "không hợp lệ",
-  );
+  const error = await screen.findByRole("alert");
+  expect(error.textContent).toContain("không hợp lệ");
+  expect(view.container.contains(error)).toBe(false);
   expect(screen.getByDisplayValue("0000900")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
   expect(screen.getByText(sample.accountNumber)).toBeTruthy();
+});
+
+it("báo trường thiếu trong popup và focus lại ở mỗi lần lưu", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(response(sample));
+  show(fetch);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cập nhật tài khoản" }),
+  );
+  const bankCode = screen.getByLabelText("Mã ngân hàng");
+  fireEvent.change(bankCode, { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Số tài khoản"), {
+    target: { value: "" },
+  });
+  const save = screen.getByRole("button", { name: "Lưu tài khoản" });
+  fireEvent.click(save);
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Vui lòng nhập trường “Mã ngân hàng”.",
+  );
+  expect(document.activeElement).toBe(bankCode);
+  fireEvent.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(save);
+  expect(screen.getByRole("alert").textContent).toContain("Mã ngân hàng");
+  expect(document.activeElement).toBe(bankCode);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

@@ -121,6 +121,73 @@ export function vietnamTime(date: Date | undefined) {
     .join(":");
 }
 
+/** So ngày lịch theo giờ Việt Nam, kể cả khi máy khách vẫn đang ở hôm trước. */
+export function vietnamMidnight(timestamp = Date.now()) {
+  const day = new TZDate(timestamp, vietnamTimeZone);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
+export function readRentalPeriod(params: URLSearchParams) {
+  const start = readVietnamDate(params.get("startInclusive"));
+  const end = readVietnamDate(params.get("endExclusive"));
+  return {
+    startDay: start && vietnamMidnight(start.getTime()),
+    endDay: end && vietnamMidnight(end.getTime()),
+    startTime: vietnamTime(start),
+    endTime: vietnamTime(end),
+  };
+}
+
+export type RentalPeriod = ReturnType<typeof readRentalPeriod>;
+
+/** BR-121/125: cùng ngày được phép nếu giờ trả sau giờ nhận. */
+export function rentalPeriodError(
+  { startDay, endDay, startTime, endTime }: RentalPeriod,
+  today: Date,
+) {
+  if (startDay && startDay < today) {
+    return {
+      field: "startDay",
+      message: "Ngày nhận xe đã qua. Hãy chọn lại ngày nhận xe.",
+    };
+  }
+  if (endDay && endDay < today) {
+    return {
+      field: "endDay",
+      message: "Ngày trả xe đã qua. Hãy chọn lại ngày trả xe.",
+    };
+  }
+  if (!startDay || !endDay) return null;
+  if (startDay > endDay) {
+    return {
+      field: "endDay",
+      message: "Ngày trả xe phải cùng ngày hoặc sau ngày nhận xe.",
+    };
+  }
+  if (
+    startDay.getTime() === endDay.getTime() &&
+    startTime &&
+    endTime &&
+    endTime <= startTime
+  ) {
+    return {
+      field: "endTime",
+      message: "Khi nhận và trả xe cùng ngày, giờ trả phải sau giờ nhận.",
+    };
+  }
+  return null;
+}
+
+/** Nhãn ngắn của một ngày đã được đọc theo múi giờ Việt Nam. */
+export function vietnamDateLabel(date: Date) {
+  const weekDay = date.getDay();
+  const weekday = weekDay === 0 ? "CN" : `T${weekDay + 1}`;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${weekday} ${day}/${month}`;
+}
+
 /** Lấy các thành phần ngày theo lịch Việt Nam rồi gửi thời điểm UTC cho server. */
 export function vietnamDateTimeToIso(date: Date, time: string) {
   const [hours, minutes] = time.split(":").map(Number);

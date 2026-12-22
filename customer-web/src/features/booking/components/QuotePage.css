@@ -1,0 +1,25 @@
+.quote-feedback {
+  min-width: 0;
+}
+
+.quote-feedback:empty {
+  display: none;
+}
+
+.rental-receipt .quote-feedback:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.quote-payment-note {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.quote-primary {
+  margin-top: 1.25rem;
+}
+
+.quote-primary .ui-button {
+  width: 100%;
+}

@@ -29,9 +29,20 @@ function showApp(initialize: () => Promise<boolean>) {
 
   const fetch = vi
     .fn<typeof globalThis.fetch>()
-    .mockImplementation(async () =>
-      Response.json({ success: true, data: privateAccount, error: null }),
-    );
+    .mockImplementation(async (request) => {
+      const path =
+        request instanceof Request ? new URL(request.url).pathname : "";
+      const data = path.endsWith("/documents")
+        ? []
+        : path.endsWith("/bank-account")
+          ? {
+              bankCode: "TEST",
+              accountNumber: "0001122",
+              accountHolder: "CUSTOMER",
+            }
+          : privateAccount;
+      return Response.json({ success: true, data, error: null });
+    });
   const auth = {
     initialize,
     login: vi.fn(async () => {}),
@@ -70,7 +81,7 @@ describe("Khung app khách", () => {
   it("mở trang tìm xe công khai và giữ bộ tìm kiếm trên URL", async () => {
     open("/?latitude=10.76&longitude=106.66&rentalType=DAILY");
     const { fetch } = showApp(async () => false);
-    await screen.findByRole("heading", { name: "Tìm xe" });
+    await screen.findByRole("heading", { level: 1, name: "Tìm xe tự lái" });
     expect(window.location.search).toBe(
       "?latitude=10.76&longitude=106.66&rentalType=DAILY",
     );
@@ -179,7 +190,7 @@ describe("Khung app khách", () => {
     window.sessionStorage.setItem(returnKey, target);
     open("/auth/callback?code=test-only&state=pending");
     showApp(async () => true);
-    await screen.findByRole("heading", { name: "Tìm xe" });
+    await screen.findByRole("heading", { level: 1, name: "Tìm xe tự lái" });
     expect(window.location.pathname + window.location.search).toBe("/");
     expect(window.sessionStorage.getItem(returnKey)).toBeNull();
   });
@@ -193,10 +204,67 @@ describe("Khung app khách", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.location.pathname).toBe("/giay-to");
     expect(
-      screen
+      within(screen.getByRole("navigation", { name: "Điều hướng chính" }))
         .getByRole("link", { name: "Giấy tờ" })
         .getAttribute("aria-current"),
     ).toBe("page");
+  });
+
+  it("giữ đúng mục hồ sơ và tách dữ liệu tài khoản, điều khoản, giấy tờ và ngân hàng", async () => {
+    open("/tai-khoan");
+    showApp(async () => true);
+    const nav = within(
+      await screen.findByRole("navigation", { name: "Hồ sơ khách thuê" }),
+    );
+    const account = within(
+      await screen.findByRole("region", { name: "Thông tin tài khoản" }),
+    );
+    expect(account.getByText("TK-TEST01")).toBeTruthy();
+    expect(account.getByText("Khách thuê")).toBeTruthy();
+    const consent = within(
+      screen.getByRole("region", { name: "Đồng ý điều khoản" }),
+    );
+    expect(consent.getByText("local-test-v1")).toBeTruthy();
+    expect(consent.getByText("Đồng ý lúc")).toBeTruthy();
+    const accountLink = nav.getByRole("link", { name: "Tài khoản của tôi" });
+    expect(accountLink.getAttribute("aria-current")).toBe("page");
+    const docs = nav.getByRole("link", { name: "Giấy tờ" });
+    fireEvent.click(docs);
+    await screen.findByRole("button", { name: "Nộp CCCD" });
+    expect(docs.getAttribute("aria-current")).toBe("page");
+    expect(accountLink.hasAttribute("aria-current")).toBe(false);
+    expect(screen.queryByText("TK-TEST01")).toBeNull();
+    const bank = nav.getByRole("link", { name: "Tài khoản ngân hàng" });
+    fireEvent.click(bank);
+    await screen.findByText("0001122");
+    expect(bank.getAttribute("aria-current")).toBe("page");
+    expect(document.title).toBe("Tài khoản ngân hàng | AresOto");
+  });
+
+  it.each(["/giay-to", "/tai-khoan-ngan-hang"])(
+    "ẩn toàn bộ hồ sơ khi mở %s mà chưa đăng nhập",
+    async (path) => {
+      open(path);
+      const { fetch, auth } = showApp(async () => false);
+      await screen.findByRole("heading", { name: "Đăng nhập" });
+      expect(
+        screen.queryByRole("navigation", { name: "Hồ sơ khách thuê" }),
+      ).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(auth.login).not.toHaveBeenCalled();
+    },
+  );
+
+  it("từ trang 404 về trang tìm xe mà không cần đăng nhập", async () => {
+    open("/khong-ton-tai");
+    const { fetch, auth } = showApp(async () => false);
+    await screen.findByRole("heading", { name: "Không tìm thấy trang" });
+    expect(screen.getByText("404")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Về trang tìm xe" }));
+    await screen.findByRole("heading", { name: "Tìm xe tự lái", level: 1 });
+    expect(window.location.pathname).toBe("/");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(auth.login).not.toHaveBeenCalled();
   });
 
   it("hiện lỗi 401 tiếng Việt và cho phép đăng nhập lại", async () => {

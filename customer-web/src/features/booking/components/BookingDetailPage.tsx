@@ -1,8 +1,10 @@
 import { ApiClientError } from "@car-rental/web-shared";
 import type { WebServices } from "@car-rental/web-shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useFormAction } from "../../../lib/use-form-action";
+import { NoticeNotification } from "../../../shared/components/Notification";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
 import {
   bookingDetailKey,
@@ -12,9 +14,10 @@ import {
   readBooking,
 } from "../api/customer-bookings";
 import type { Booking } from "../api/customer-bookings";
-import { bookingStatusLabel, depositWasDeclared } from "../booking-status";
+import { depositWasDeclared } from "../booking-status";
 import { PendingBookingPanel } from "./PendingBookingPanel";
-import { RentalPriceBreakdown, RentalSummary } from "./RentalSummary";
+import { BookingContent, BookingStatus } from "./BookingView";
+import { RentalHeading, RentalLoading } from "./RentalLayout";
 
 type PageProps = { api: WebServices["api"]; onSignIn: () => void };
 
@@ -34,14 +37,21 @@ function BookingByCode({ api, code, onSignIn }: PageProps & { code: string }) {
   const queryClient = useQueryClient();
   const queryKey = bookingDetailKey(code);
   const action = useFormAction();
+  const [success, setSuccess] = useState<string | null>(null);
   const booking = useQuery({
     queryKey,
     queryFn: ({ signal }) => readBooking(api, code, signal),
     retry: false,
   });
+  const requiresBankAccount =
+    action.error instanceof ApiClientError &&
+    action.error.code === "BANK_ACCOUNT_REQUIRED";
 
   function update(kind: "declare" | "cancel") {
     void action.run(async (signal) => {
+      setSuccess(null);
+      const successMessage =
+        kind === "declare" ? "Đã báo chuyển cọc." : "Đã huỷ đơn.";
       const send = kind === "declare" ? declareBookingDeposit : cancelBooking;
       let updated: Booking;
       try {
@@ -62,18 +72,32 @@ function BookingByCode({ api, code, onSignIn }: PageProps & { code: string }) {
           void queryClient.invalidateQueries({ queryKey: bookingListKey });
         }
         if (!applied) throw error;
+        setSuccess(
+          current.data.status === "CONFIRMED"
+            ? "Tiền cọc đã được xác nhận."
+            : successMessage,
+        );
         return;
       }
       await queryClient.cancelQueries({ queryKey, exact: true });
       signal.throwIfAborted();
       queryClient.setQueryData(queryKey, updated);
       void queryClient.invalidateQueries({ queryKey: bookingListKey });
+      setSuccess(successMessage);
     });
   }
 
   return (
-    <section className="customer-card mx-auto max-w-2xl space-y-5">
-      <h1 className="customer-title">Chi tiết đơn thuê</h1>
+    <section className="rental-page" aria-labelledby="booking-title">
+      <RentalHeading
+        id="booking-title"
+        title="Chi tiết đơn thuê"
+        back={{ to: "/don-cua-toi", label: "Về Đơn của tôi" }}
+        code={booking.isSuccess ? (booking.data.code ?? code) : undefined}
+      >
+        {booking.isSuccess && <BookingStatus status={booking.data.status} />}
+      </RentalHeading>
+      {success && <NoticeNotification message={success} tone="success" />}
       {booking.isError ? (
         <PrivateApiError
           error={booking.error}
@@ -82,16 +106,16 @@ function BookingByCode({ api, code, onSignIn }: PageProps & { code: string }) {
         />
       ) : booking.data ? (
         <>
-          <p className="font-semibold">
-            {booking.data.code ?? code} ·{" "}
-            {bookingStatusLabel(booking.data.status)}
-          </p>
-          <RentalSummary rental={booking.data} />
-          <RentalPriceBreakdown rental={booking.data} payment={booking.data} />
           {action.error !== null && (
-            <PrivateApiError error={action.error} onSignIn={onSignIn} />
+            <PrivateApiError error={action.error} onSignIn={onSignIn}>
+              {requiresBankAccount && (
+                <Link to="/tai-khoan-ngan-hang" className="ui-button">
+                  Đăng ký tài khoản ngân hàng
+                </Link>
+              )}
+            </PrivateApiError>
           )}
-          {booking.data.status === "PENDING_PAYMENT" && (
+          {booking.data.status === "PENDING_PAYMENT" ? (
             <PendingBookingPanel
               booking={booking.data}
               reading={booking.isFetching}
@@ -101,14 +125,13 @@ function BookingByCode({ api, code, onSignIn }: PageProps & { code: string }) {
               onCancel={() => update("cancel")}
               onRefresh={() => void booking.refetch()}
             />
+          ) : (
+            <BookingContent booking={booking.data} />
           )}
         </>
       ) : (
-        <p role="status">Đang tải đơn thuê…</p>
+        <RentalLoading message="Đang tải đơn thuê…" />
       )}
-      <Link className="customer-button" to="/don-cua-toi">
-        Về Đơn của tôi
-      </Link>
     </section>
   );
 }

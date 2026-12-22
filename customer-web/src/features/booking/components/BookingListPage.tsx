@@ -3,8 +3,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { PrivateApiError } from "../../../shared/components/PrivateApiError";
 import { bookingListKey, listBookings } from "../api/customer-bookings";
-import { bookingStatusLabel } from "../booking-status";
-import { formatMoney, RentalSummary } from "./RentalSummary";
+import type { BookingListItem } from "../api/customer-bookings";
+import { VehiclePhoto } from "../../../shared/components/VehiclePhoto";
+import { BookingArrow, BookingStatus } from "./BookingView";
+import { RentalLoading } from "./RentalLayout";
+import { formatMoney, RentalItinerary } from "./RentalSummary";
 
 /** Hiển thị lịch sử đơn riêng của khách theo thứ tự và cursor từ server. */
 export function BookingListPage({
@@ -26,9 +29,11 @@ export function BookingListPage({
   const items = bookings.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <section className="mx-auto grid max-w-3xl gap-5">
-      <h1 className="customer-title">Đơn của tôi</h1>
-      {bookings.isPending && <p role="status">Đang tải danh sách đơn…</p>}
+    <section className="rental-page">
+      <h1 className="ui-title">Đơn của tôi</h1>
+      {bookings.isPending && (
+        <RentalLoading message="Đang tải danh sách đơn…" />
+      )}
       {bookings.isError && (
         <PrivateApiError
           error={bookings.error}
@@ -41,49 +46,37 @@ export function BookingListPage({
         />
       )}
       {bookings.data && items.length === 0 && (
-        <div className="customer-card space-y-4">
+        <div className="ui-card grid justify-items-start gap-4 text-muted">
+          <svg
+            aria-hidden="true"
+            width="42"
+            height="42"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 2h14v20l-3.5-2-3.5 2-3.5-2L5 22zM9 7h6m-6 4h6m-6 4h3" />
+          </svg>
           <p>Bạn chưa có đơn thuê.</p>
-          <Link to="/" className="customer-button customer-button-primary">
-            Tìm xe
+          <Link to="/" className="ui-button ui-button-primary">
+            Tìm xe <BookingArrow />
           </Link>
         </div>
       )}
       {items.length > 0 && (
-        <ul className="grid gap-4">
+        <ul className="booking-history">
           {items.map((booking, index) => (
-            <li
-              key={booking.code ?? index}
-              className="customer-card grid min-w-0 gap-4 sm:p-6"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 wrap-anywhere">
-                <h2 className="font-bold">{booking.code ?? "Đơn thuê"}</h2>
-                <p className="text-sm font-semibold text-accent-strong">
-                  {bookingStatusLabel(booking.status)}
-                </p>
-              </div>
-              <RentalSummary rental={booking} />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p>
-                  Tổng cộng <strong>{formatMoney(booking.totalAmount)}</strong>
-                </p>
-                {booking.code && (
-                  <Link
-                    to={`/don-cua-toi/${encodeURIComponent(booking.code)}`}
-                    className="customer-button"
-                    aria-label={`Xem đơn ${booking.code}`}
-                  >
-                    Xem đơn
-                  </Link>
-                )}
-              </div>
-            </li>
+            <BookingCard key={booking.code ?? index} booking={booking} />
           ))}
         </ul>
       )}
       {bookings.hasNextPage && !bookings.isFetchNextPageError && (
         <button
           type="button"
-          className="customer-button justify-self-center"
+          className="ui-button justify-self-center"
           disabled={bookings.isFetching}
           onClick={() => void bookings.fetchNextPage()}
         >
@@ -91,5 +84,50 @@ export function BookingListPage({
         </button>
       )}
     </section>
+  );
+}
+
+function BookingCard({ booking }: { booking: BookingListItem }) {
+  const { vehicle, vehicleCode, code } = booking;
+  const name =
+    [vehicle?.make, vehicle?.model].filter(Boolean).join(" ") ||
+    vehicle?.code ||
+    vehicleCode ||
+    "Xe thuê";
+  return (
+    <li className="booking-card">
+      <div className="booking-card-heading">
+        <div className="booking-thumbnail">
+          <VehiclePhoto alt={name} />
+        </div>
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-sm font-medium text-muted tabular-nums">
+            {code ?? "Đơn thuê"}
+          </p>
+          <h2>{name}</h2>
+          {!vehicle && (
+            <p className="text-sm text-muted">
+              Không còn tra được thông tin xe.
+            </p>
+          )}
+        </div>
+        <BookingStatus status={booking.status} />
+      </div>
+      <RentalItinerary rental={booking} />
+      <div className="booking-card-footer">
+        <p>
+          Tổng cộng <strong>{formatMoney(booking.totalAmount)}</strong>
+        </p>
+        {code && (
+          <Link
+            to={`/don-cua-toi/${encodeURIComponent(code)}`}
+            className="ui-button"
+            aria-label={`Xem đơn ${code}`}
+          >
+            Xem đơn <BookingArrow />
+          </Link>
+        )}
+      </div>
+    </li>
   );
 }

@@ -1,5 +1,5 @@
-import { ErrorPanel } from "@car-rental/web-shared";
 import { useEffect, useState } from "react";
+import { ErrorNotification } from "../../../shared/components/Notification";
 import { acceptedDocumentImages, imageContentType } from "../document-image";
 
 function PhotoPreview({
@@ -58,14 +58,15 @@ export function DocumentPhotoField({
   const [error, setError] = useState<unknown>(null);
 
   return (
-    <div className="grid min-w-0 content-start gap-2">
-      <label className="customer-field">
+    <div className="grid min-w-0 content-start gap-2 rounded-lg border border-dashed border-line-strong p-3">
+      <label className="ui-field">
         {label}
         <input
           type="file"
           accept={acceptedDocumentImages}
           required
-          className="block file:mr-3 file:rounded-sm file:border-0 file:bg-soft file:px-2 file:py-1 file:text-sm file:font-semibold file:text-accent-strong"
+          aria-invalid={error !== null || undefined}
+          className="block cursor-pointer border-0 p-0 text-sm file:mr-2 file:min-h-11 file:cursor-pointer file:rounded-md file:bg-soft file:px-3 file:font-semibold file:text-accent"
           onChange={(event) => {
             const input = event.currentTarget;
             const file = input.files?.[0];
@@ -79,12 +80,13 @@ export function DocumentPhotoField({
               onSelect(file);
             } catch (failure) {
               input.value = "";
+              input.focus();
               setError(failure);
             }
           }}
         />
       </label>
-      {error !== null && <ErrorPanel error={error} />}
+      {error !== null && <ErrorNotification error={error} />}
       {selected && <PhotoPreview {...selected} label={label} />}
     </div>
   );
